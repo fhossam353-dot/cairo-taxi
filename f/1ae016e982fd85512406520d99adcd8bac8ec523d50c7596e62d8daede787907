@@ -1,0 +1,27 @@
+'use strict';
+/* الزمارة: بتزمّر طول ما صباعك عليها. وعربيات الزفة بترد عليك */
+// each held note: pitches, wave, brightness, loudness. each tune: [note, start, length] played while the finger stays down
+const HNT={0:{f:[418,522],lp:2600,v:.13},2:{f:[156,185,233,311],lp:1500,v:.13},4:{f:[311,392,494],lp:3400,v:.12,up:1.035},6:{sw:1},7:{f:[277,311,370,415,554],lp:2400,v:.08,w:'triangle',sl:.12}},
+ HTN={1:{t:[[523,0,.13],[659,.11,.13],[784,.22,.13],[659,.33,.13],[1047,.44,.2]],l:.72,lp:3000,v:.11},3:{t:[[587,0,.1],[587,.14,.1],[698,.26,.16],[587,.46,.1],[880,.58,.16],[784,.76,.22]],l:1.05,lp:3200,v:.12},5:{t:[[784,0,.075],[659,.08,.075],[523,.16,.075],[659,.24,.075]],l:.32,lp:3600,v:.1},8:{t:[[587,0,.16],[622,.16,.1],[740,.26,.2],[784,.46,.1],[740,.56,.1],[622,.66,.1],[587,.76,.34]],l:1.2,lp:4200,v:.12,nz:1}};
+let HON=null;
+function brass(fs,lp,v,t,d,w='sawtooth',up=1,sl=.02){const g=ac.createGain(),b=ac.createBiquadFilter(),O=[];b.type='lowpass';b.frequency.value=lp;b.Q.value=1.4;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+sl);if(d){g.gain.setValueAtTime(v,t+Math.max(sl,d-.04));g.gain.linearRampToValueAtTime(0,t+d)}b.connect(g).connect(sfx);for(const f of fs)for(const e of[.997,1.004]){const o=ac.createOscillator(),q=ac.createGain();o.type=w;o.frequency.setValueAtTime(f*e/up,t);o.frequency.linearRampToValueAtTime(f*e,t+.16);q.gain.value=1/fs.length;o.connect(q).connect(b);o.start(t);if(d)o.stop(t+d+.03);O.push(o)}return{g,O}}
+function hornStart(k=modOf(myCar()).h){hornStop();if(!ac)return;const t=ac.currentTime+.005;HON={k,t0:t,next:t,n:null};if(HTN[k]){hornTick();return}const q=HNT[k]||HNT[0];
+ if(q.sw){const g=ac.createGain(),o=ac.createOscillator(),b=ac.createBiquadFilter();o.type='sawtooth';b.type='lowpass';b.frequency.value=1900;for(let i=0;i<9;i++){const s=t+i*.95;o.frequency.setValueAtTime(190,s);o.frequency.exponentialRampToValueAtTime(560,s+.32);o.frequency.exponentialRampToValueAtTime(170,s+.8)}g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.03);o.connect(b).connect(g).connect(sfx);o.start(t);HON.n={g,O:[o]}}
+ else HON.n=brass(q.f,q.lp,q.v,t,0,q.w,q.up,q.sl)}
+// tunes repeat for as long as the button is held
+function hornTick(){const h=HON;if(!h||!HTN[h.k]||!ac)return;const T_=HTN[h.k];while(h.next<ac.currentTime+.12){for(const[f,a,d]of T_.t)brass(T_.nz?[f,f*2.01]:[f,f*1.26],T_.lp,T_.v,h.next+a,d,T_.nz?'square':'sawtooth');h.next+=T_.l;if(h.off)break}}
+function hornStop(){const h=HON;HON=null;if(!h||!h.n||!ac)return;const t=ac.currentTime,e=Math.max(t,h.t0+.16);h.n.g.gain.cancelScheduledValues(e);h.n.g.gain.setTargetAtTime(0,e,.03);for(const o of h.n.O)o.stop(e+.25)}
+const hornBlip=k=>{hornStart(k);setTimeout(hornStop,HTN[k]?60:420)};
+// what the street does when you honk
+function honked(){hornRail();hornHook();liveHorn();if(mode=='sjet'&&sj&&sj.st=='go')sjWake(7,'بلاش الكلاكس! الناس نايمة');for(const c of traffic)if(dist(c,pl)<22&&!c.run){const e=(c.x-pl.x)*Math.sin(pl.h)+(c.z-pl.z)*Math.cos(pl.h);if(e>0){c.mood=.7;c.mx=Math.min(16,c.mx*1.25);if(c.lane==0&&c.u<P-30&&!c.turn){c.lane=1;c.lc=3}}}}
+{const b=$('horB'),off=()=>{b.classList.remove('on');hornStop()};b.addEventListener('pointerdown',e=>{e.preventDefault();audio();if(paused)return;try{b.setPointerCapture(e.pointerId)}catch(q){}b.classList.add('on');hornStart();honked()});for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,off)}
+setInterval(()=>{if(HON){hornTick();if(paused&&mode!='garage')hornStop()}},60);
+/* ---------- the convoy answers: every car behind you has its own voice ---------- */
+const CVY=[[392,494],[466,587],[330,415],[523,659]];
+// one honk from a car of the convoy: louder when it is near, from its own side
+function cvHonk(i,x,z,d=.2){if(!ac)return;const D=Math.hypot(x-pl.x,z-pl.z);if(D>75)return;const v=clamp(.075*(1-D/80),.006,.075),t=ac.currentTime+.01,p=ac.createStereoPanner?ac.createStereoPanner():null,g=ac.createGain(),b=ac.createBiquadFilter(),s=Math.sin(pl.h),c=Math.cos(pl.h);b.type='lowpass';b.frequency.value=2300;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.setValueAtTime(v,t+d-.03);g.gain.linearRampToValueAtTime(0,t+d);for(const f of CVY[i%4]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f*(1+(i>>2)*.06);o.connect(b);o.start(t);o.stop(t+d+.02)}b.connect(g);if(p){p.pan.value=clamp(((pl.x-x)*c-(pl.z-z)*s)*-1/Math.max(6,D),-.8,.8);g.connect(p).connect(sfx)}else g.connect(sfx)}
+// the Egyptian wedding beat: tit tit titititit, the cars take turns and then come in together
+const ZBT=[0,1,2,2.5,3,4,5,6,6.5,7];
+function stepConvoy(g,dt){const b0=g.cb??T*2.2,b=T*2.2;g.cb=b;for(let i=0;i<4;i++){const q=g.tr[Math.min(g.tr.length-1,7+i*7)];if(!q||g.tr.length<=7+i*7)continue;const bar=Math.floor(b/8),all=bar%4==3,mine=all||bar%4==i||i==(bar+2)%4;g.lt=g.lt||[0,0,0,0];g.lt[i]=Math.max(0,g.lt[i]-dt*5);if(!mine)continue;for(const k of ZBT){const at=bar*8+k+i*.06;if(b0<at&&b>=at){cvHonk(i,q[0],q[1],k==2||k==2.5||k==6||k==6.5?.13:.24);g.lt[i]=1}}}}
+// their headlights flash with the horn
+function convoyLights(l){const g=gig;if(!g||g.k!='wed'||!g.on||!g.lt)return;for(let i=0;i<4;i++){const q=g.tr[Math.min(g.tr.length-1,7+i*7)];if(!q||g.tr.length<=7+i*7)continue;const s=Math.sin(q[2]),c=Math.cos(q[2]),a=.35+g.lt[i]*1.5;for(const e of[-.62,.62])l.push([q[0]+c*e+s*2.2,.72,q[1]-s*e+c*2.2,.7+g.lt[i]*1.6,a,a*.93,a*.72]);const o=T%.8<.4?1:.05;for(const e of[-.74,.74])l.push([q[0]+c*e+s*2.1,.7,q[1]-s*e+c*2.1,.5,o,o*.5,0])}}

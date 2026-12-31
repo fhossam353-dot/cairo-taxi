@@ -1,0 +1,46 @@
+'use strict';
+/* الصوت: تسجيلات شارع حقيقية، وموتور لكل عربية، وكلام الناس، وراديو بيتألف لوحده */
+let ac,sfx,mus,amb,voG,VOX=null;const SND={},LOOP={};
+const STN=['مقفول','إف إم النيل','مهرجان الكوبري','ليل وعود'];
+function audio(){if(ac){if(ac.state!='running')ac.resume();return}try{ac=new(window.AudioContext||webkitAudioContext)();const g=(to,v=1)=>{const n=ac.createGain();n.gain.value=v;n.connect(to);return n};sfx=g(ac.destination);mus=g(ac.destination);amb=g(sfx);voG=g(sfx,1);vol();loadSounds();setInterval(radio,90);setInterval(streets,250)}catch(e){ac=null}}
+/* ---------- recorded sounds ---------- */
+const ENG=['taxi','old','van','pick','bus','suv','sport','tuk','bike','jet'],ENGOF={taxi:'taxi',old:'old',van:'van',suv:'suv',sport:'sport',tuk:'tuk',bike:'bike',mal:'old',pick:'pick',bus:'bus',jet:'jet',amb:'van',tow:'bus',cop:'suv',fire:'bus',truck:'bus'};
+async function loadSounds(){const get=async n=>{try{SND[n]=await ac.decodeAudioData(await(await fetch(`s/${n}.ogg`)).arrayBuffer())}catch(e){}};
+  await Promise.all(['road','crash','bump1','bump2','skid','siren','e_taxi_i','e_taxi_d'].map(get));getPack('m/voice.bin').then(h=>{const o=h.o,b=h.b;delete h.b;delete h.o;VOX={ix:h,b,o}}).catch(()=>{});await Promise.all(['city','town','night',ALX?'sea':'birds','rain','rainin','gull','hoof'].map(get));for(const e of ENG)for(const k of'id')if(!SND[`e_${e}_${k}`])await get(`e_${e}_${k}`)}
+function shotSnd(n,v=1,rate=1,pan=0){if(!ac||!SND[n])return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=SND[n];s.playbackRate.value=rate;g.gain.value=v;s.connect(g);let e=g;if(pan&&ac.createStereoPanner){e=ac.createStereoPanner();e.pan.value=clamp(pan,-1,1);g.connect(e)}e.connect(sfx);s.start()}
+// a loop that fades to the asked loudness; it stops running when silent for long
+function loop(n,v,rate=1,to=amb){let l=LOOP[n];if(!l){if(v<.002||!ac||!SND[n])return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=SND[n];s.loop=true;g.gain.value=0;s.connect(g).connect(to);s.start(0,Math.random()*SND[n].duration);l=LOOP[n]={s,g,z:0}}
+  l.g.gain.setTargetAtTime(v,ac.currentTime,.12);l.s.playbackRate.setTargetAtTime(rate,ac.currentTime,.07);if(v<.002){if(++l.z>40){l.s.stop();delete LOOP[n]}}else l.z=0}
+/* ---------- people talking: clips spoken ahead of time ---------- */
+const voC=new Map();let voQ=[],voN=null,voT=0;
+// k: a line, or several to say one after the other; w: 1 for a woman's voice; rate changes the speaker a little
+function vo(k,w=0,rate=1,v=1){if(!ac||!VOX||!sv.voice||document.hidden)return;const L=(Array.isArray(k)?k:[k]).map(q=>{const e=VOX.ix[q];return e&&(e[w]||e[1-w])}).filter(Boolean);if(!L.length)return;if(v>.5||!voN)voStop();const id=++voT;Promise.all(L.map(voBuf)).then(B=>{if(id!=voT||!ac)return;let t=ac.currentTime+.02;mus.gain.setTargetAtTime(sv.mus*.4,t,.1);for(const b of B){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;s.playbackRate.value=rate;g.gain.value=v*1.5;s.connect(g).connect(voG);s.start(t);t+=b.duration/rate-.03;voQ.push(s);voN=s}voN.onended=()=>{if(id==voT){voN=null;voQ=[];mus.gain.setTargetAtTime(sv.mus,ac.currentTime,.3)}}}).catch(()=>{})}
+function voBuf([o,n]){const c=voC.get(o);if(c)return Promise.resolve(c);return ac.decodeAudioData(VOX.b.slice(VOX.o+o,VOX.o+o+n)).then(b=>{if(voC.size>60)voC.delete(voC.keys().next().value);voC.set(o,b);return b})}
+function voStop(){for(const s of voQ)try{s.onended=null;s.stop()}catch(e){}voQ=[];voN=null;if(ac)mus.gain.setTargetAtTime(sv.mus,ac.currentTime,.2)}
+/* ---------- the street around you ---------- */
+let callT=14;
+function streets(){if(!ac||typeof mode=='undefined')return;const on=(mode=='play'||mode=='hw')&&!paused&&!document.hidden,q=on?1:mode=='menu'&&!document.hidden?.35:0,n=clamp((Math.abs((tod+12)%24-12)<5.6?1:0)+(tod>19||tod<5?1:0),0,1),hw_=mode=='hw',out=hw_||outCity(pl.x,pl.z),near=out?0:1,cab=inCab()&&sv.cam==2?.6:1;
+  loop('city',q*near*(n?.16:.34)*cab);loop('town',q*near*(CAI?.22:.3)*(n?.4:1)*cab);loop('night',q*(n?.3:0)*cab);if(ALX)loop('sea',q*clamp(1.15-pl.z/(3.2*P),0,.55));else loop('birds',q*(n?0:LXR?.3:.1)*cab);loop('rain',q*rain*.5*cab);loop('rainin',q*rain*(cab<1?.6:0));
+  if(!on||hw_||out)return;if((callT-=.25)<0){callT=rnd(22,48);const o=CROWD.concat(walkers).filter(w=>dist(w,pl)<70&&dist(w,pl)>12);if(!o.length)return;const w=pick(o),d=dist(w,pl),v=clamp(1-d/85,.12,.6);if(ALX&&Math.random()<.4&&pl.z<3*P)shotSnd('gull',.3,rnd(.9,1.1),rnd(-1,1));else if(!Talk&&!voN&&!n)vo(LXR&&Math.random()<.5?'#hant':pick(['#beky','#beky2','#fish','#sell3']),0,rnd(.94,1.04),v*.5)}}
+function vol(){if(!ac)return;sfx.gain.value=sv.sfx;if(!voN)mus.gain.value=sv.mus}
+function beep(fr,d=.12,ty='triangle',v=.14,at=0,out=sfx){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=at>ac.currentTime?at:ac.currentTime+at;o.type=ty;o.frequency.value=fr;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(out);o.start(t);o.stop(t+d+.02);return o}
+let nb;function hit(t,d,v,f,out=sfx){if(!ac)return;if(!nb){nb=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate);const c=nb.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}
+  const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;b.type='bandpass';b.frequency.value=f;b.Q.value=.8;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(b).connect(g).connect(out);s.start(t);s.stop(t+d)}
+const cash=()=>[660,880,1320].forEach((f,i)=>beep(f,.18,'triangle',.14,i*.09));
+const bump=()=>{shotSnd(Math.random()<.5?'bump1':'bump2',.9,rnd(.85,1.1));shotSnd('crash',.32,rnd(.95,1.25));if(!SND.crash)beep(70,.25,'square',.16);if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}};
+const horn=(k=modOf(myCar()).h)=>hornBlip(k);
+/* generative radio in hijaz-flavoured scales over a maqsum beat */
+const SCALE=[0,1,4,5,7,8,10,12,13,16];let rs=0,rt=0,deg=4;
+function radio(){if(!ac||!sv.radio||sv.radio>3||Songs.hold||document.hidden||mode=='menu'||paused&&!Songs.open){rt=0;return}const s=sv.radio,sp=[0,.15,.115,.22][s],root=[0,146.8,110,130.8][s];if(rt<ac.currentTime)rt=ac.currentTime+.05;
+  while(rt<ac.currentTime+.25){const b=rs%16,bar=(rs/16|0)%8;
+    if(s<3){if([0,6,8].includes(b)||s==2&&b==14){const o=beep(s==2?95:120,.2,'sine',.42,rt,mus);o.frequency.exponentialRampToValueAtTime(50,rt+.16)}if([2,4,10,12].includes(b)||s==2&&b%2)hit(rt,.07,b%4==2?.2:.09,s==2?3200:2300,mus);if(b%2==0)hit(rt,.03,.05,7000,mus)}
+    if(b%8==0)beep(root/2*(bar%4==3?1.335:1),s==2?.35:.7,s==2?'sawtooth':'triangle',s==2?.1:.16,rt,mus);
+    if(Math.random()<(s==3?.62:.5)&&b%(s==3?2:1)==0||b==0){deg=clamp(deg+(Math.random()*5|0)-2,0,9);if(b==0&&bar%2==0)deg=[0,4,7][Math.random()*3|0];const f=root*2*2**(SCALE[deg]/12);beep(f,s==3?.75:.24,s==2?'square':s==3?'triangle':'sawtooth',s==2?.05:s==3?.14:.055,rt,mus);if(s==1)beep(f*1.006,.24,'sawtooth',.03,rt,mus)}
+    rt+=sp*(b%2?.92:1.08);rs++}}
+// two loops for each engine, standing and driving; the revs climb inside every gear
+let ek='',skT=0;
+function engineSound(on,v,gas,cop){if(!ac)return;const k=mode=='hw'?(hw&&hw.haul?'bus':hw&&hw.bike?'bike':ENGOF[car().k]||'taxi'):jet?(boat?boat.k=='sail'?'':'van':'jet'):ENGOF[car().k]||'',av=Math.abs(v),cab=inCab()?1.15:1;if(k!=ek){if(ek){loop(`e_${ek}_i`,0);loop(`e_${ek}_d`,0)}ek=k}for(const e of ENG)if(e!=k){if(LOOP[`e_${e}_i`])loop(`e_${e}_i`,0);if(LOOP[`e_${e}_d`])loop(`e_${e}_d`,0)}
+  if(k){const G=[0,5,10.5,17,25,99],g=G.findIndex((q,i)=>av<G[i+1]),lo=G[g],hi=g==4?44:G[g+1],r=clamp((av-lo)/(hi-lo),0,1),rv=g==0?r*.62:.42+r*.5+g*.02,m=clamp(rv*2.2,0,1);loop(`e_${k}_i`,on?(1-m)*.34*cab:0,1+rv*.9,sfx);loop(`e_${k}_d`,on?m*(gas?.42:.25)*cab:0,.42+rv*.82,sfx)}
+  loop('hoof',on&&car().k=='hant'&&av>.6?.5:0,clamp(av/5.2,.5,1.5),sfx);loop('road',on&&!jet?clamp(av/34,0,1)*.42:0,.75+av/70,sfx);loop('siren',on?clamp(cop*7,0,.5):0,1,sfx);
+  skT-=.1;if(on&&skT<0&&av>9&&(keys.brake&&av>12||Math.abs(pl.lat)>.8&&av>19)&&mode=='play'){skT=1.1;shotSnd('skid',.4,rnd(.85,1.1))}}
+const softHorn=(v,m)=>{if(!ac)return;const f=m==10||m==12?230:m==8?620:[392,440,466][m%3];beep(f,.22,'square',v);beep(f*1.26,.22,'square',v*.8)};

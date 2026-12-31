@@ -1,0 +1,193 @@
+'use strict';
+/* عالم حر: المشاوير، الزحمة، البوليس، المهمات، السباق */
+const SAVE='yalla-mishwar-2',DEF={dirt:20,ksh:{},fol:0,lvr:0,spn:[],bestS:0,bestG:0,bestT:0,rail:0,inst:{},ins:0,look:{},dog:{},dft:0,foul:0,nsh:0,glow:2,go:'',bestP:0,bal:0,msg:[],tx:[],insp:0,insT:0,mom:'',money:50,own:[0],car:0,lines:0,voice:1,fines:[],tut:0,ctl:'btn',sens:1,pad:1,flip:0,assist:1,mod:{},day:null,streak:0,lastShift:'',dx:0,fleet:[],nick:'',ram:'auto',hello:0,bestA:0,trips:0,stars:0,best:0,md:{},seen:[],des:0,moto:0,post:0,bestL:0,bestH:0,bestF:0,gigs:{},reg:{},alb:[],home:-1,fur:[],gifts:[],kid:0,tired:0,rep:{},riv:{},ach:[],tre:[],wk:{},wkL:{},cnt:{},rel:{},used:{},st:{},deco:[],dOn:[],sea:'auto',map:0,prk:{},rank:0,xp:0,sfx:.8,mus:.5,radio:1,song:0,shuf:0,sky:'auto',gfx:'auto',fps:0,cam:0,gift:'',warm:0,at:null,when:0};
+// takes only known fields of the right type, so a damaged save can never break the game
+function clean(o){const r=structuredClone(DEF);if(!o||typeof o!='object')return r;for(const k in DEF){const v=o[k],d=DEF[k];if(v===undefined||k=='at')continue;if(Array.isArray(d)?Array.isArray(v):typeof v==typeof d&&!Array.isArray(v)&&v!==null)r[k]=v}
+  for(const k in r)if(typeof r[k]=='number'&&!Number.isFinite(r[k]))r[k]=DEF[k];r.money=Math.max(0,r.money);r.own=[...new Set([0,...r.own.filter(i=>Number.isInteger(i)&&CARS[i]&&!CARS[i].hid)])];if(!r.own.includes(r.car))r.car=0;r.rank=clamp(r.rank|0,0,5);r.radio=clamp(r.radio|0,0,4);r.fleet=r.fleet.filter(f=>f&&Number.isInteger(f.i)&&f.i>=0&&f.i<5&&Number.isFinite(f.w)).slice(0,5);r.sens=clamp(r.sens,.5,1.6);r.home=clamp(r.home|0,-1,2);{const q={};for(let i=0;i<30;i++){const v=r.prk[i]|0;if(v>0)q[i]=Math.min(3,v)}r.prk=q}r.alb=[...new Set(r.alb.filter(n=>typeof n=='string'))];r.fur=r.fur.filter(n=>typeof n=='string').slice(0,40);r.gifts=[...new Set(r.gifts.filter(n=>Number.isInteger(n)&&n>=0&&n<5))];r.pad=clamp(r.pad,.8,1.3);r.tired=clamp(r.tired,0,100);r.st={c:clamp(r.st.c|0,0,12),on:r.st.on?1:0,b:r.st.b&&typeof r.st.b=='object'?r.st.b:null};for(const k of['ach','tre','deco','dOn'])r[k]=[...new Set(r[k].filter(n=>typeof n=='string'))];if(!['auto','eid','sham','sahel','off'].includes(r.sea))r.sea='auto';if(r.used.q&&!(Number.isInteger(r.used.q.i)&&r.used.q.i>=0&&r.used.q.i<8))r.used={};if(!['btn','wheel','tilt'].includes(r.ctl))r.ctl='btn';if(r.trips>3)r.tut=1;r.fines=r.fines.filter(f=>f&&Number.isFinite(f.f)&&typeof f.k=='string'&&typeof f.d=='string').slice(-40);r.seen=r.seen.filter(n=>typeof n=='string');
+  const a=o.at;if(a&&[a.x,a.z,a.h,a.f,a.t].every(Number.isFinite))r.at=a;return r}
+const readSave=()=>{const a=[];try{a.push(JSON.parse(localStorage.getItem(SAVE)))}catch(e){}try{if(window.App&&App.load)a.push(JSON.parse(App.load()))}catch(e){}return a.filter(Boolean).sort((x,y)=>(y.when||0)-(x.when||0))[0]};
+let sv=clean(readSave());
+function save(){if((mode=='play'||mode=='garage')&&!ms&&!race&&!jet&&!cop)sv.at={x:pl.x,z:pl.z,h:pl.h,f:pl.fuel,t:tod,c:CITY};sv.when=Date.now();const t=JSON.stringify(sv);try{localStorage.setItem(SAVE,t)}catch(e){}try{if(window.App&&App.save)App.save(t)}catch(e){}}
+// a code the player can carry to another phone: text + short checksum
+const sum=t=>{let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return(h>>>0).toString(36)};
+const saveCode=()=>{const b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(sv))));return`YM1.${b}.${sum(b)}`};
+function readCode(c){const m=/^YM1\.([A-Za-z0-9+/=]+)\.([a-z0-9]+)$/.exec(c.replace(/\s/g,''));if(!m||sum(m[1])!=m[2])return null;try{return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]),q=>q.charCodeAt(0)))))}catch(e){return null}}
+let mode='menu',paused=false,T=0,tod=17.1,rain=0,rainT=0,pl={x:6*P+4,z:5*P+30,h:Math.PI,v:0,fuel:100,lat:0,y:0,slope:0},cam=[0,30,0],tgt=[0,0,0];
+let riders=[],job=null,race=null,ms=null,cop=null,heat=0,route=[],crashT=0,radT=0,radW=0,fuelAcc=0,jet=false,tip=0,roam=null;
+function restorePlace(){const a=sv.at;if(!a||(a.c||0)!=CITY)return;Object.assign(pl,{x:clamp(a.x,-10,WX+10),z:clamp(a.z,-10,WZ+10),h:a.h,v:0,fuel:clamp(a.f,5,100)});tod=a.t;collide(pl,1.6)}
+const RB=by('best','bestA','bestL','bestH','bestF','bestP','bestS','bestG','bestT'),RN=by('سباق الكباري','سباق الكورنيش','سباق المعابد','سباق الخلجان','سباق البحيرة','سباق القناة','سباق الواحة','سباق الممشى','سباق الدلتا');
+const keys={},car=()=>CARS[jet?2:bus?4:gig?gig.car:ms&&ms.d.car!==undefined?ms.d.car:sv.car];
+const nearNode=(x,z)=>NODES.reduce((b,n)=>{const d=Math.hypot(n[0]*P-x,n[1]*P-z);return d<b[1]?[n,d]:b},[null,1e9])[0];
+const CELLS=[];for(let c=0;c<NX;c++)for(let r=0;r<NZ;r++)if(land(c,r)&&!big(c,r))CELLS.push([c,r]);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const angd=(a,b)=>{let d=(a-b)%6.2832;return d>3.1416?d-6.2832:d<-3.1416?d+6.2832:d};
+const walkers=[];for(let q=0;q<Math.round(100*QC.people);q++){const[c,r]=pick(CELLS);walkers.push({c,r,s:rnd(180),v:rnd(.85,1.3)*(q%2?1:-1),m:folkOf(q*.618),j:0,x:0,z:0,h:0})}
+// people who stay put on the pavement: some stand, some chat in twos and threes
+const CROWD=[];{let q=0;for(const[c,r]of CELLS)for(let k=0;k<Math.round(5*QC.people);k++){const h=(n)=>{const v=Math.sin(c*91.7+r*37.3+k*13.1+n*7.7)*4375.5;return v-Math.floor(v)},side=h(1)*4|0,f=h(2)*34-17,o=22.4+h(3)*.9,X=(c+.5)*P,Z=(r+.5)*P,p=[[f,-o],[o,f],[-f,o],[-o,-f]][side],n=h(4)<.35?1:h(4)<.85?2:3;for(let e=0;e<n;e++){const a=e/n*6.2832+h(5)*6,d=n>1?.55:0;CROWD.push({x:X+p[0]+Math.sin(a)*d,z:Z+p[1]+Math.cos(a)*d,h:n>1?a+Math.PI:h(6)*6.28,m:folkOf(h(7)+e*.37),c:n>1&&(e+k)%2==0})}}}
+function drawCrowd(vis){const R=QC.folk*.72;for(const w of CROWD)if(Math.abs(w.x-cam[0])<R&&Math.abs(w.z-cam[2])<R&&Math.hypot(w.x-cam[0],w.z-cam[2])<R&&vis(w))drawFolk(w.m,w.x,.18,w.z,w.h,0,0,0,w.c)}
+function walk(w,dt){if(Math.hypot(w.x-cam[0],w.z-cam[2])>190&&mode!='menu'){const n=CELLS.filter(([c,r])=>{const d=Math.hypot((c+.5)*P-cam[0],(r+.5)*P-cam[2]);return d<170});if(n.length)[w.c,w.r]=pick(n)}w.s=(w.s+w.v*dt+180)%180;const e=w.s/45|0,f=w.s%45-22.5,o=22.5,X=(w.c+.5)*P,Z=(w.r+.5)*P,p=[[f,-o],[o,f],[-f,o],[-o,-f]][e],h=[1.57,0,-1.57,3.14][e];w.x=X+p[0];w.z=Z+p[1];w.h=w.v>0?h:h+3.14;
+  if(w.j>0)w.j-=dt;else if(mode=='play'&&dist(w,pl)<3.4&&Math.abs(pl.v)>3){w.j=.7;w.v*=-1;say(pick(['حاسب يا أسطى!','الرصيف للناس يا عم!','إيه ده، هو إحنا في سيرك؟']));vo('#walk1',+lady(w.m),1,.6)}}
+const boats=(HRG?[[10.4,40,210],[11.3,120,330],[10.7,330,480],[11.5,420,610,1],[10.2,20,150,1],[9.5,430,560],[11.8,-60,120,1],[8.5,204,240]]:DLT?[[3.4,-60,54],[5.5,-50,50],[3.6,80,190],[5.4,80,246],[4.4,0,54],[3.5,270,430],[5.5,270,430],[4.4,280,430],[3.45,470,760],[5.5,470,760],[4.5,480,740]]:SIW?[[.7,200,370],[1.3,210,360],[10.6,330,500],[11.3,340,490]]:PTS?[[2.4,-330,20],[3.6,-260,10],[5.2,-300,-40],[1.2,-240,-20],[9.8,-320,10],[10.9,-240,-30],[4.4,-160,20,1],[10.3,-330,-90,1]]:FYM?[[2.5,80,178],[3.4,76,184],[4.6,78,182],[5.5,76,180],[7.5,76,118],[8.4,74,116],[1.5,142,182],[6.4,78,120,1]]:SHM?[[10.6,40,200],[11.3,120,320],[10.8,300,460],[10.4,230,330,1],[11.5,20,160,1],[9.6,590,720],[7.4,625,760,1],[5.4,640,780]]:LXR?[[3.4,-60,110],[5.5,-50,100],[3.6,150,300],[5.4,150,300],[4.4,0,110],[4.6,150,290],[3.5,340,430],[5.5,340,430],[3.45,470,760],[5.5,470,760],[4.4,480,700],[4.6,20,110,1],[4.5,500,760,1]]:ALX?[[2.35,-260,30],[3.45,-190,40],[5.4,-330,-70],[6.7,-300,-40,1],[9.6,-380,-60],[10.7,-260,-30],[1.2,-400,-90,1],[8.5,-420,-30]]:[[3.5,-70,44],[5.5,-60,40],[3.45,88,108],[5.45,150,236],[3.55,150,236],[5.4,276,430],[3.55,276,430],[4.5,400,430],[4.15,470,760],[5,500,790],[4.6,470,700,1],[5.55,280,428,1],[3.6,152,238,1]]).map(([x,a,b,k],i)=>({x:x*P,z:a+(b-a)*(.2+.6*((i*.37)%1)),a,b,k:k||0,v:k?4.2:2.1,s:i%2?-1:1})),
+  // people strolling along the corniche
+  strollers=Array.from({length:Math.round(40*QC.people)},(_,i)=>({p:null,z:0,s:i%2?1:-1,v:rnd(.8,1.4),m:folkOf(i*.618),o:rnd(-1,.9),t:rnd(9)})),train={x:TRX[0]+40,z:100,s:1,w:0},tramBox=[0,0,0,0];if(ALX)solid.push(tramBox); // the tram pushes back like a wall
+function collide(p,r){let hit=0;if(jet&&p===pl){const a=boat?boat.r:RIV;if(p.x<a[0]){p.x=a[0];hit=[1,0]}if(p.x>a[1]){p.x=a[1];hit=[-1,0]}if(p.z<a[2]){p.z=a[2];hit=[0,1]}if(p.z>a[3]){p.z=a[3];hit=[0,-1]}return hit}
+  for(const s of solid){const cx=clamp(p.x,s[0],s[2]),cz=clamp(p.z,s[1],s[3]),dx=p.x-cx,dz=p.z-cz;if(Math.abs(dx)>r||Math.abs(dz)>r)continue;const d=Math.hypot(dx,dz);if(d>=r)continue;
+    if(d>1e-4){p.x=cx+dx/d*r;p.z=cz+dz/d*r;hit=[dx/d,dz/d]}
+    else{const o=[p.x-s[0],s[2]-p.x,p.z-s[1],s[3]-p.z],m=o.indexOf(Math.min(...o));m==0?p.x=s[0]-r:m==1?p.x=s[2]+r:m==2?p.z=s[1]-r:p.z=s[3]+r;hit=[m==0?-1:m==1?1:0,m==2?-1:m==3?1:0]}}
+  const e=bounds(p,r);if(e)hit=e;return hit}
+const NAMES=['الأستاذ سمير','الحاج عبده','بشمهندس كريم','عم رجب','مصطفى','الكابتن وليد','المعلم سيد'],NAMEW=['مدام نادية','دكتورة هالة','سلمى','أم أشرف','الحاجة فاطمة'];
+const SAY=['بسرعة والنبي يا أسطى، متأخر.','على مهلك، معايا بيض.','والتكييف شغال ولا إيه؟','خد الكوبري أحسن، فاضي.','عندك فكة ميتين يا أسطى؟','أنا نازل قبل الإشارة، قصدي بعدها.','علّي الراديو شوية.','هو الزحمة دي كل يوم؟','إنت طالع منين ونازل منين؟','بلاش الكورنيش، النهارده الجمعة.'];
+const near=a=>a.reduce((b,o)=>dist(o,pl)<dist(b,pl)?o:b);
+function addRider(cl){for(let q=0;q<60;q++){const[c,r]=pick(CELLS);if(STATIONS.some(s=>s.c==c&&s.r==r))continue;const o={x:(c+rnd(.3,.7))*P,z:(r+1)*P-9.3,m:folkOf(),n:''},d=dist(o,pl);
+    if(cl?d>150||d<35:d<60||d>420)continue;if(riders.some(e=>dist(e,o)<30))continue;o.vip=Math.random()<.16;o.n=pick(lady(o.m)?NAMEW:NAMES);const q2=regPick();if(q2>=0){o.reg=q2;o.m=REGS[q2][1];o.n=REGS[q2][0];o.vip=false}riders.push(o);return}}
+// customers are kept around the player: far ones give up, new ones come out nearby
+function fillRiders(){if(tutOn())return;riders=riders.filter(r=>r==callR||dist(r,pl)<430);for(let g=0;g<60&&riders.length<22;g++)addRider(riders.filter(r=>dist(r,pl)<150).length<6)}
+function pathTo(tx,tz,p=pl){{const a=Math.abs(tx-p.x),b=Math.abs(tz-p.z),d=Math.hypot(a,b);if(d<13||d<34&&(Math.min(a,b)<12.5||STATIONS.some(s=>s.x==tx&&s.z==tz)))return[[tx,tz]]} // breadth-first over junctions
+  const s=nearNode(p.x,p.z),id=(i,j)=>i*20+j,vert=Math.abs(tx/P-Math.round(tx/P))<Math.abs(tz/P-Math.round(tz/P)),cx=v=>clamp(v,0,NX),cz=v=>clamp(v,0,NZ);
+  let goal=vert?[[cx(Math.round(tx/P)),cz(Math.floor(tz/P))],[cx(Math.round(tx/P)),cz(Math.ceil(tz/P))]]:[[cx(Math.floor(tx/P)),cz(Math.round(tz/P))],[cx(Math.ceil(tx/P)),cz(Math.round(tz/P))]];goal=goal.filter(g=>NODES.some(n=>n[0]==g[0]&&n[1]==g[1]));if(!goal.length)goal=[nearNode(tx,tz)];
+  const from={[id(...s)]:null},qu=[s];let end=null;
+  while(qu.length){const c=qu.shift();if(goal.some(g=>g[0]==c[0]&&g[1]==c[1])){end=c;break}for(let d=0;d<4;d++){const e=edge(c[0],c[1],d);if(e&&!(id(...e)in from)){from[id(...e)]=c;qu.push(e)}}}
+  const o=[];while(end){o.unshift([end[0]*P,end[1]*P]);end=from[id(...end)]}o.push([tx,tz]);
+  if(o.length>1){const[a,b]=o,D=Math.hypot(a[0]-b[0],a[1]-b[1]),on=Math.abs(a[0]-b[0])<12?Math.abs(p.x-a[0])<12:Math.abs(p.z-a[1])<12;if(on&&Math.hypot(p.x-b[0],p.z-b[1])<D+6)o.shift()}return o}
+const pathLen=(r,p=pl)=>{let D=0,a=[p.x,p.z];for(const q of r){D+=Math.hypot(q[0]-a[0],q[1]-a[1]);a=q}return D};
+function target(){if(boarding)return null;if(wantFuel&&!ms&&!race){const s=near(STATIONS);return{x:s.x,z:s.z,n:'البنزينة',...(dist(s,pl)<42?{}:{gz:(s.r+1)*P})}}if(gig){if(pl.fuel<9){const s=near(STATIONS);return{x:s.x,z:s.z,n:'البنزينة',...(dist(s,pl)<42?{}:{gz:(s.r+1)*P})}}const p=gig.pts[gig.i];return p?{x:p.x,z:p.z,n:p.n,...(p.gz&&dist(p,pl)>42?{gz:p.gz}:{})}:null}if(boat){const p=boat.pts[boat.i];return p?{x:p.x,z:p.z,n:p.n}:null}if(roam)return roam.to?{x:roam.to.x,z:roam.to.z,n:roam.to.n}:null;if(race)return{x:RACE[race.i][0]*P,z:RACE[race.i][1]*P,n:'نقطة '+num(race.i+1)};
+  if(bus){if(pl.fuel<10&&bus.st!='load'){const s=near(STATIONS);return{x:s.x,z:s.z,n:'البنزينة',...(dist(s,pl)<42?{}:{gz:(s.r+1)*P})}}return bus.st=='go'?{x:bus.stand.x,z:bus.stand.z,n:bus.stand.n}:bus.st=='load'?null:{x:bus.line[bus.i].x,z:bus.line[bus.i].z,n:bus.line[bus.i].n}}
+  if(ms){if(ms.run)return{x:ms.run.x,z:ms.run.z,n:ms.d.who};const p=ms.pts[ms.i];return p&&{x:p.x,z:p.z,n:p.n}}
+  if(callR&&!job&&riders.includes(callR)&&pl.fuel>8)return{x:callR.x,z:callR.z,n:callR.n};if(erd&&!job)return{x:erd.x,z:erd.z,n:erd.n};
+  if(job&&pl.fuel>8)return{x:job.to.x,z:job.to.z,n:job.to.n};
+  if(pl.fuel<18){const s=near(STATIONS);return{x:s.x,z:s.z,n:'البنزينة',...(dist(s,pl)<42?{}:{gz:(s.r+1)*P})}}
+  const rs2=riders.filter(r=>!(r.no>T));return rs2.length?(r=>({x:r.x,z:r.z,n:r.reg!==undefined?'زبونك: '+r.n:r.fan?'متابع مستنيك':r.vip?'زبون مستعجل':'زبون'}))(near(rs2)):null}
+/* ---------- filling up ---------- */
+let kmA=0,wantFuel=false,fill=null,fuelAsk=0;const FP=.8; // pounds for one percent of the tank
+function findFuel(){if(ms||race||jet)return;if(pl.fuel>96){say('التانك مليان');return}wantFuel=!wantFuel;toast(wantFuel?'السهم هيوديك لأقرب بنزينة':'رجعنا لشغلنا',1.8)}
+function stepFuel(dt,av){if(car().k=='hant'||sv.kid){pl.fuel=100;return}if(gig&&(gig.k=='tow'&&gig.on||gig.k=='teach'))return;const g=!jet&&STATIONS.find(s=>dist(s,pl)<10.5);fuelAsk-=dt;
+  if(fill){if(!g||av>1.2){fill=null;save();return}const a=Math.min(16*dt,fill.left,100-pl.fuel);pl.fuel+=a;fill.left-=a;fill.pay+=a*FP;const w=Math.floor(fill.pay-fill.paid);if(w>0&&!fill.free){fill.paid+=w;sv.money=Math.max(0,sv.money-w)}if((T*7|0)!=((T-dt)*7|0))beep(900,.03,'square',.03);
+    if(fill.left<=.05||pl.fuel>99.8){const p=Math.round(fill.pay);toast(fill.free?'خليها على النوتة المرة دي. ربنا يسهّلك!':`تمام يا ريس، ${num(p)} جنيه. طريق السلامة!`,2.6);fill=null;wantFuel=false;fuelAsk=8;mark('full');save();cash()}return}
+  const fx=ms?0:fixCost(myCar());if(!g||av>1||pl.fuel>96&&fx<45||fuelAsk>0||race)return;
+  if(ms){fill={left:100-pl.fuel,pay:0,paid:0};return} // no questions while a mission clock is running
+  pl.v=0;const need=100-pl.fuel,full=Math.ceil(need*FP),go=(l,free)=>()=>{$('sheet').hidden=true;paused=false;fill={left:l,pay:0,paid:0,free}},opt=[];
+  for(const c of[20,40])if(sv.money>=c&&c<full)opt.push([`موّن بـ ${num(c)} جنيه`,go(c/FP)]);if(sv.money>=full)opt.unshift([`فوّلها، ${num(full)} جنيه`,go(need)]);if(pl.fuel>96)opt.length=0;else if(!opt.length)opt.push(sv.money>=5?[`باللي معايا، ${num(sv.money)} جنيه`,go(sv.money/FP)]:['مش معايا فلوس',go(Math.min(need,20),true)]);
+  if(fx>=25&&sv.money>=fx)opt.push([`صلّح العربية، ${num(fx)} جنيه`,()=>{fixAll(myCar());fuelAsk=pl.fuel<96?0:9;$('sheet').hidden=true;paused=false;toast('زيت وكاوتش وصاج، زي الفل!',2.4)}]);
+  dialog('البنزينة',`تحت أمرك يا أسطى! في التانك ${num(pl.fuel)}٪، والفلوس اللي معاك ${num(sv.money)} جنيه.`,[...opt,...(dirtK()>.3?[['اغسل العربية بإيدك',washHere]]:[]),['مش دلوقتي',()=>{fuelAsk=9;wantFuel=false;$('sheet').hidden=true;paused=false}]])}
+function drawFuelMen(vis){for(const s of STATIONS)if(vis(s)&&Math.hypot(s.x-cam[0],s.z-cam[2])<110){const on=fill&&dist(s,pl)<11;if(on){const c=Math.cos(pl.h),n=Math.sin(pl.h),k=((s.x-pl.x)*c-(s.z-pl.z)*n)>0?1:-1,x=pl.x+k*c*1.45-n*1.1,z=pl.z-k*n*1.45-c*1.1;drawFolk(5,x,.12,z,Math.atan2(pl.x-n*1.3-x,pl.z-c*1.3-z),0,0,1)}else drawFolk(5,s.x-3.6,.12,s.z+.4,1.2+Math.sin(T*.4)*.4,0,0,dist(s,pl)<32);drawFolk(0,s.x+3.7,.12,s.z-2.2,-1.4,0,0,0)}}
+function earn(n){txAdd(Math.round(n));sv.money=Math.max(0,sv.money+Math.round(n));if(n>0){count('earn',Math.round(n));wkAdd('m',Math.round(n))}save()}
+
+/* ---------- missions ---------- */
+const REGION=p=>HRG?p.c<4&&p.r<9?'الجبل والصحرا':p.r<2?'الجونة والشمال':p.r>6?'سهل حشيش وسفاجا':'الغردقة':DLT?p.bridge||p.c==4?'النيل والكباري':p.c<3?p.r<5?'طلخا والمحلة':'طنطا':p.r<5?'المنصورة':'القرى والغيطان':SIW?p.r>6?'الكثبان والصحرا':p.c>7?'شرق الواحة والمعابد':p.c<3?'غرب الواحة والبحيرة':'قلب سيوة':PTS?p.c>8?'بورفؤاد':p.r<3&&p.c<7&&p.c>1?'البحر والفنار':p.c>2&&p.r<7?'قلب بورسعيد':'البحيرة والميناء':FYM?p.r<4&&p.c<9?'بحيرة قارون وقرية تونس':p.c<5?'وادي الريان والصحرا':p.c>9||p.r>6?'الأهرامات والقرى':'مدينة الفيوم':SHM?p.c<4&&p.r<7||p.c<3?'سينا والجبل':p.r>5?'السوق القديم والهضبة':'خليج نعمة وشمال شرم':LXR?p.bridge?'كباري النيل':p.c<3?p.r<5?'البر الغربي في الأقصر':'غرب أسوان وأبو سمبل':p.r<4?'الأقصر':p.r==4?'بين الأقصر وأسوان':'أسوان':ALX?p.bridge||p.r<2&&p.c>1?'الكورنيش':p.c<3&&p.r<6||p.c==0?'بحري والميناء والغرب':p.r<5&&p.c<6?'وسط البلد':'شرق وجنوب إسكندرية':p.bridge?'كباري النيل':p.c<3?'الجيزة والبر الغربي':p.c==4?'الجزيرة والزمالك':p.c>=10&&p.r<6||p.c==9&&p.r<2?'مصر الجديدة ومدينة نصر':p.r>=6&&!(p.c==9&&p.r==6)&&p.n!='السلطان حسن'&&p.n!='ابن طولون'?'مصر القديمة والمعادي والجنوب':p.c>=8&&p.r>1?'القاهرة الفاطمية والمملوكية':'وسط البلد وشبرا';
+const pp=n=>PLACES.find(p=>p.n==n);
+const STORIES=HRG?RSTORIES:DLT?DSTORIES:SIW?SSTORIES:PTS?PSTORIES:FYM?FSTORIES:SHM?HSTORIES:LXR?LSTORIES:ALX?ASTORIES:['المشوار الأول','فرح بنت المعلم','يوم الماتش','لغز الخريطة','قبل المدفع','ليلة النوّة'];
+// k: drive (stop at each point), tour (pass through each point), chase, tail, jet
+const MIS=HRG?RMIS:DLT?DMIS:SIW?SMIS:PTS?PMIS:FYM?FMIS:SHM?HMIS:LXR?LMIS:ALX?AMIS:[
+ {s:0,n:'شنطة المطار',b:'فيه راجل نسي شنطته في القهوة وطيارته قربت. خدها من خان الخليلي ووصّلها المطار قبل ما يقفلوا البوابة.',k:'drive',at:'السلطان حسن',go:['خان الخليلي','مطار القاهرة'],f:1.1,pay:150},
+ {s:0,n:'التورتة',b:'دي تورتة سبع أدوار. لو خبطت ٤ خبطات هتوصل بسبوسة. سوق بالراحة لحد الدقي.',k:'drive',at:'ميدان التحرير',go:['الدقي'],f:1.8,hp:4,pay:200},
+ {s:0,n:'حرامي الموبايل',b:'العربية الحمرا دي خطفت موبايل الحاجة. الحقها واخبطها ٣ مرات لحد ما تقف.',k:'chase',who:'الحرامي',t:150,pay:300},
+ {s:0,n:'السايح التايه',b:'معاك سايح عنده نص يوم وعايز يشوف كل حاجة. عدّي بيه على المتحف المصري وبرج القاهرة وجامعة القاهرة، وآخرها الأهرامات.',k:'tour',at:'محطة مصر',go:['المتحف المصري','برج القاهرة','جامعة القاهرة','الأهرامات'],f:1.3,pay:300},
+ {s:0,n:'دكتور على عمليات',b:'الدكتور عنده عملية والعربية عطلت بيه في المهندسين. وصّله المنصة ومتقفش.',k:'drive',at:'المهندسين',go:['المنصة'],f:.98,pay:350},
+ {s:1,n:'لمّ المعازيم',b:'النهارده فرح بنتي! لمّ العيلة من شبرا والمهندسين والدقي وهاتهم دار الأوبرا.',k:'drive',car:4,at:'محطة مصر',go:['شبرا','المهندسين','الدقي','دار الأوبرا'],f:1.45,pay:350},
+ {s:1,n:'المأذون اتأخر',b:'المأذون واقف في إمبابة من ساعة، والعريس بيعرق. هاته الزمالك بسرعة.',k:'drive',at:'الزمالك',go:['إمبابة','الزمالك'],f:1.35,pay:350},
+ {s:1,n:'الزفة',b:'كل البلد لازم تعرف. عدّي بالزفة على التحرير وطلعت حرب وخان الخليلي، والكلاكس شغال!',k:'tour',car:3,at:'مجمع التحرير',go:['ميدان التحرير','طلعت حرب','محطة مصر','خان الخليلي'],f:1.5,pay:350,horn:1},
+ {s:1,n:'الدبلة في النيل',b:'العريس وقّع الدبلة في النيل وهو بيتصور! خد الجيت سكي ودوّر عند العوامات.',k:'jet',t:80,pay:400},
+ {s:1,n:'صور الفرح',b:'العروسة عايزة تتصور في قصر البارون وفي القلعة وعند الأهرامات. في يوم واحد، آه.',k:'drive',at:'الجامع الأزهر',go:['القلعة','قصر البارون','الأهرامات'],f:1.35,pay:500},
+ {s:2,n:'جمهور الاستاد',b:'الشباب متجمعين في شبرا ومعاهم الطبلة. وصّلهم الاستاد قبل صفارة البداية.',k:'drive',car:4,at:'ماسبيرو',go:['شبرا','محطة مصر','استاد القاهرة'],f:1.5,pay:350},
+ {s:2,n:'التذاكر',b:'التذاكر لسه مع واحد في المعادي والماتش كمان شوية. هاتها على الاستاد.',k:'drive',at:'جامع عمرو',go:['المعادي','استاد القاهرة'],f:1.3,pay:400},
+ {s:2,n:'الكابتن في الزحمة',b:'أتوبيس الفريق عطلان، والكابتن هيركب وراك على الموتوسيكل. إوعى تخبط بيه!',k:'drive',car:2,at:'الدقي',go:['استاد القاهرة'],f:1.25,hp:3,lose:'الكابتن اتصاب قبل الماتش.',pay:450},
+ {s:2,n:'سمسار التذاكر',b:'واحد باع للناس تذاكر مضروبة وهرب. الحقه قبل ما يختفي.',k:'chase',who:'السمسار',t:140,pay:450},
+ {s:2,n:'كسبنا!',b:'لفّ بالعلم على البلد كلها. المنصة وقصر البارون ورمسيس والتحرير، والكلاكس مايسكتش.',k:'tour',at:'استاد القاهرة',go:['المنصة','قصر البارون','محطة مصر','ميدان التحرير'],f:1.65,horn:1,tod:20.5,pay:500},
+ {s:3,n:'أول حتة',b:'عم رجب لقى خريطة قديمة ناقصة ٣ حتت. الأولى عند باب الفتوح، والعلامة بتقول: دوّر عند أقدم جامعة جوه المدينة.',k:'drive',at:'خان الخليلي',go:['باب الفتوح','الجامع الأزهر'],f:1.7,pay:350},
+ {s:3,n:'سور المية',b:'الحتة التانية: سور كان بيشرب من النيل، وبعده كنيسة متعلقة على حصن.',k:'drive',at:'السلطان حسن',go:['مجرى العيون','الكنيسة المعلقة','جامع عمرو'],f:1.3,pay:400},
+ {s:3,n:'اللي ماشي ورانا',b:'فيه عربية سودا بتسأل على الخريطة. امشي وراها من بعيد وشوف رايحة فين.',k:'tail',who:'العربية السودا',t:50,tod:19.6,pay:450},
+ {s:3,n:'الهرم المدرج',b:'العلامة الأخيرة شكل سلم من ٦ درجات. روح سقارة، بس عدّي على المتحف الكبير الأول.',k:'drive',at:'حديقة الحيوان',go:['المتحف المصري الكبير','سقارة'],f:1.25,pay:500},
+ {s:3,n:'الكنز',b:'الخريطة كملت: الكنز صندوق في قاع النيل. خد الجيت سكي وفتّش العوامات قبل الفجر.',k:'jet',t:72,tod:4.6,pay:700},
+ {s:4,n:'فوانيس رمضان',b:'الفوانيس جاهزة في خان الخليلي. وزّعها على شبرا والزمالك والمهندسين.',k:'drive',at:'الجامع الأزهر',go:['خان الخليلي','شبرا','الزمالك','المهندسين'],f:1.35,pay:400},
+ {s:4,n:'صينية الكنافة',b:'كنافة سخنة لبيت الحاجة في المعادي. ٥ خبطات وتبقى أم علي.',k:'drive',at:'طلعت حرب',go:['المعادي'],f:1.7,hp:5,lose:'الكنافة بقت أم علي.',pay:400},
+ {s:4,n:'قبل المدفع',b:'المدفع كمان دقايق، و٣ عمّال لسه في الشارع. لمّهم ووصّلهم مائدة الرحمن في السلطان حسن.',k:'drive',at:'ماسبيرو',go:['محطة مصر','باب الفتوح','السلطان حسن'],f:1.3,tod:17.2,pay:500},
+ {s:4,n:'المسحراتي',b:'المسحراتي رجله وجعاه. لفّ بيه على البيوت وهو بيطبّل من الشباك.',k:'tour',car:1,at:'السلطان حسن',go:['القلعة','مجرى العيون','جامع عمرو','المعادي'],f:1.7,horn:1,tod:3,pay:450},
+ {s:4,n:'عيدية العيال',b:'العيد بكرة، والعيدية في البنك عند طلعت حرب. لفّ على ولاد العيلة في ٤ أحياء.',k:'drive',at:'المتحف المصري',go:['طلعت حرب','إمبابة','الدقي','الكنيسة المعلقة'],f:1.35,pay:600},
+ {s:5,n:'ورا العربية السودا',b:'فيه عربية سودا بتلف حوالين المحل. امشي وراها من بعيد: لا تقرّب قوي ولا تسيبها تضيع.',k:'tail',who:'العربية السودا',t:60,tod:21,pay:500},
+ {s:5,n:'هات الدفتر وامشي',b:'الدفتر اللي معاك ده مطلوب، والبوليس فاكرك إنت الحرامي. اهرب منهم ووصّله المعادي.',k:'drive',at:'شبرا',go:['ماسبيرو','المعادي'],f:1.6,cop:1,tod:19.3,pay:600},
+ {s:5,n:'دوا من آخر الدنيا',b:'الدوا موجود في صيدلية واحدة جنب المطار، والعيان في الهرم. والمطر بدأ.',k:'drive',at:'محطة مصر',go:['مطار القاهرة','الأهرامات'],f:1.2,rain:1,tod:18.6,pay:700},
+ {s:5,n:'آخر مطاردة',b:'صاحب العربية السودا بنفسه، والدنيا بتشتّي. اخبطه ٣ مرات وخلّصنا.',k:'chase',who:'الراس الكبيرة',t:150,rain:1,tod:22,pay:800},
+ {s:5,n:'النوّة',b:'الدكتورة لازم توصل القلعة، والولادة في المعادي، والشمس قربت تطلع. الأرض بتزحلق، خد بالك.',k:'drive',at:'المهندسين',go:['الدقي','القلعة','المعادي'],f:1.3,rain:1,tod:4.9,pay:1200}];
+const isDone=i=>!!sv.md[MIS[i].n],doneN=()=>MIS.filter((m,i)=>isDone(i)).length;
+// each story runs in order; the next story opens after two missions of the one before it
+const canPlay=i=>{const m=MIS[i],prev=MIS[i-1];return prev&&prev.s==m.s?isDone(i-1):m.s==0||MIS.filter((q,k)=>q.s==m.s-1&&isDone(k)).length>=2};
+const nextMis=()=>MIS.findIndex((m,i)=>!isDone(i)&&canPlay(i));
+function startMission(i){const d=typeof i=='object'?i:MIS[i];resetCity();const a=d.at?pp(d.at):null;ms={d,i:0,n:i,t:0,hp:d.hp||0,prog:0,far:0,hits:0,cd:0,pts:[]};pl.fuel=Math.max(pl.fuel,70);
+  if(a)Object.assign(pl,{x:a.x,z:(a.r+a.w)*P+4,h:1.57,v:0});
+  if(d.tod)tod=d.tod;rainT=d.rain?999:0;
+  if(d.k=='drive'||d.k=='tour'){ms.pts=d.go.map(pp);let L=0,p=pl;for(const q of ms.pts){L+=pathLen(pathTo(q.x,q.z,p),p);p=q}ms.t=ms.lim=L/9*d.f+14;if(d.cop)spawnCop(45)}
+  if(d.k=='chase'||d.k=='tail'){Object.assign(pl,{x:6*P+4,z:8*P-14,h:Math.PI,v:0});const c=mkCar(6,8,2,d.k=='tail'?42:46,d.k=='tail'?14:2,d.k=='tail'?11:16);c.run=1;for(let i=traffic.length;i--;)if(dist(traffic[i],c)<16)traffic.splice(i,1);traffic.push(c);ms.run=c;ms.t=ms.lim=d.t}
+  if(d.k=='jet'){jet=true;Object.assign(pl,{x:4.5*P,z:RIV[2]+8,h:0,v:0});ms.pts=[[-40,500],[-8,545],[40,520],[62,570],[20,610],[-30,585],[-62,540],[0,490]].map(([x,z],k)=>({x:4.5*P+x,z,n:'عوامة '+num(k+1)}));ms.t=ms.lim=d.t}
+  enterCity();toast(d.n)}
+function endMission(ok,why){const d=ms.d,n=ms.n;for(let i=traffic.length;i--;)if(traffic[i].run)traffic.splice(i,1);cop=null;rainT=0;if(jet){jet=false;Object.assign(pl,{x:6*P+4,z:8*P-14,h:Math.PI,v:0});camSnap()}ms=null;pl.v=0;if(d.done){d.done(ok,why);return}
+  if(ok){earn(d.pay);sv.md[d.n]=1;mark('mis');addXP(25);save();cash()}else beep(160,.5,'sawtooth',.12);const nx=nextMis(),all=doneN()==MIS.length;
+  dialog(ok?'المهمة خلصت':'المهمة فشلت',ok?`تسلم إيدك! كسبت ${num(d.pay)} جنيه، وخلّصت ${num(doneN())} من ${num(MIS.length)}.`+(all?' إنت بقيت أسطورة البلد.':''):why,
+    ok&&nx>=0?[['المهمة اللي بعدها',()=>brief(nx)],['كمّل لوحدك',()=>play()]]:ok?[['كمّل لوحدك',()=>play()]]:[['جرّب تاني',()=>startMission(n)],['سيبها دلوقتي',()=>play()]])}
+function stepMission(dt){const d=ms.d;if(!sv.kid||d.k=='tail')ms.t-=dt;ms.cd-=dt;if(d.horn&&Math.random()<dt*.5)horn();if(ms.t<=0){if(d.k=='tail'){endMission(1);return}endMission(0,'الوقت خلص.');return}
+  if(ms.run){const D=dist(ms.run,pl);if(d.k=='tail'){if(D>115)ms.far+=dt;else if(D<11)ms.far+=dt*1.2;else ms.far=Math.max(0,ms.far-dt*.6);if(D>95&&D)say('هتضيع منك! قرّب',.5);if(D<11)say('قريب قوي، هياخد باله!',.5);if(ms.far>5)endMission(0,D<20?'أخد باله منك وهرب.':'العربية ضاعت منك.')}else if(D>330)endMission(0,ms.d.who+' هرب منك.')}
+  else{const p=ms.pts[ms.i];if(p&&dist(p,pl)<(d.k=='jet'?6:d.k=='tour'?14:10)){if(d.k!='drive'||Math.abs(pl.v)<4){beep(900,.15);if(++ms.i==ms.pts.length)endMission(1);else say(d.k=='jet'?'مش هنا! جرّب اللي بعدها':'تمام، على اللي بعده')}else say('وقّف هنا',.6)}}}
+
+/* ---------- entering the city ---------- */
+function haggle(j,tp){const off=Math.round(j.fare*.65),end=(m,t)=>{job=null;fillRiders();earn(m);cash();$('sheet').hidden=true;paused=false;toast(t,3)};pl.v=0;
+  dialog(j.n,pick([`${num(off)} جنيه كويس؟ أنا كل يوم بدفع كده.`,`إيه ده يا أسطى، ${num(j.fare)} جنيه؟ خد ${num(off)} وخلاص.`,`معايا ${num(off)} بس والله.`]),[
+    ['الأجرة '+num(j.fare)+' يا فندم',()=>Math.random()<.6?end(j.fare,'ماشي ماشي، اتفضل.'):end(off,'رمى الفلوس ونزل يبرطم.')],['خلّيها علينا المرة دي',()=>end(off+tp*1.6,'ابن بلد! سابلك بقشيش محترم.')],['نسأل أمين الشرطة',()=>Math.random()<.5?end(j.fare+10,'دفع وزيادة قبل ما حد ييجي.'):end(off*.5,'الأمين قال نص الأجرة. تعيش وتاخد غيرها.')]])}
+let pBack=null;
+function resetCity(){if(tutOn())dropTut();if(pBack){Object.assign(pl,pBack,{v:0,y:0,slope:0,lat:0});pBack=null}else if(jet){const n=nearNode(pl.x,pl.z);Object.assign(pl,{x:n[0]*P+4,z:n[1]*P+22,h:Math.PI,v:0,y:0,slope:0,lat:0})}job=null;boarding=null;hush();roam=null;gig=null;cloEnd();hzd=0;bus=null;wantFuel=false;fill=null;movers.length=0;race=null;cop=null;heat=0;jet=false;boat=null;mt=null;saf=null;pk=null;bl=null;df=null;tn=null;tqEnd();ryDrop();hjDrop();sjDrop();lnDrop();wonT=0;foot=null;fer=null;stall=0;if(naw){naw=null;rainT=0}if(SE.ny||SE.ram){SE.ny=SE.ram=0;setTimeout(fest,0)}SE.naw=0;susOut();zaffa=null;$('zaf').hidden=true;$('act').hidden=true;$('tag2').hidden=true;stuEnd();lifeReset();if(ms){for(let i=traffic.length;i--;)if(traffic[i].run)traffic.splice(i,1);ms=null}rainT=0}
+function enterCity(){show('hud');mode='play';paused=false;for(const k in keys)keys[k]=0;padLabels();camSnap();fillTraffic(QC.cars)}
+function play(){if(!sv.tut&&!sv.trips&&mode=='menu'){startTut();return}if(ms||race||roam||bus||gig)resetCity();pl.v=0;enterCity();fillRiders();if(!sv.trips&&!job)toast('امشي ورا السهم للزبون واقف جنبه',4)}
+function startRoam(to){if(!roam){resetCity();roam={to:null};pl.v=0;enterCity();toast('لفّ براحتك. من زرار الأماكن اختار تروح فين',3.6)}if(to){roam.to=to;paused=false;show('hud');toast('الطريق إلى '+to.n)}}
+function discover(){if(roam&&roam.to&&dist(roam.to,pl)<13){const p=roam.to;roam.to=null;if(sv.seen.includes(p.n)){roam.last=p.n;toast(`وصلت: ${p.n}`,2.4)}}
+  let p=null,b=1e9;for(const q of PLACES){const d=q.bridge?Math.hypot(q.x-pl.x,q.z-pl.z):q.w==2?Math.hypot((q.c+1)*P-pl.x,(q.r+1)*P-pl.z)-30:Math.hypot(q.x-pl.x,(q.r+.5)*P-pl.z);if(d<(q.bridge?30:46)&&d<b){b=d;p=q}}
+  if(p){if(!sv.seen.includes(p.n)){sv.seen.push(p.n);earn(20);mark('place');addXP(3);beep(780,.12);beep(1040,.2,'triangle',.12,.1);if(!ms&&!race)toast(`${p.n}: ${p.f}`,5)}else if(roam&&roam.last!=p.n)say(`${p.n}: ${p.f}`,4);if(roam){roam.last=p.n;if(roam.to==p)roam.to=null}return}}
+function startRace(){resetCity();Object.assign(pl,{x:RACE[0][0]*P+4,z:Math.min(8,RACE[0][1]+2)*P-14,h:Math.PI,v:0});pl.fuel=Math.max(pl.fuel,60);race={i:0,t:-3};enterCity();toast('عدّي على كل النقط بالترتيب',2.8)}
+function camSnap(){bodyReset();if(gig&&gig.hose){hoseCam(cv.width/cv.height,1);return}cam=[pl.x-Math.sin(pl.h)*9,4.6+(pl.y=jet?0:heightAt(pl.x,pl.z)),pl.z-Math.cos(pl.h)*9]}
+
+function stepWorld(dt){T+=dt;tod=sv.sky=='auto'||ms&&ms.d.tod?(tod+dt/32)%24:{day:14,sunset:17.35,night:21}[sv.sky];
+  if(rainT>0)rainT-=dt;else if(!ms&&mode=='play'&&Math.random()<dt/(ALX?210:CAI?420:1500))rainT=ALX?80:60;stepLife(dt);rain+=clamp((rainT>0?1:0)-rain,-dt*.25,dt*.25);
+  for(const b of boats){b.z+=b.s*b.v*dt;if(b.z>b.b)b.s=-1;if(b.z<b.a)b.s=1}
+  if(ALX){const st=[3.64*P,...[4,5,6,7].map(c=>(c+.5)*P)],v=8.5;if(train.w>0)train.w-=dt;else{const a=train.x;train.x+=train.s*v*dt;for(const q of st)if((a-q)*(train.x-q)<0&&!(q==train.at)){train.w=4;train.at=q;train.x=q}if(train.x>TRX[1]-14||train.x<TRX[0]+4){train.s*=-1;train.w=6;train.at=0;train.x=clamp(train.x,TRX[0]+4.1,TRX[1]-14.1)}}tramBox[0]=train.x-13.6;tramBox[2]=train.x+13.6;tramBox[1]=TRZ-1.35;tramBox[3]=TRZ+1.35}
+  else if(train.w>0)train.w-=dt;else{train.z+=train.s*17*dt;if(train.z>WZ+14||train.z<-14){train.s*=-1;train.w=6;train.z=clamp(train.z,-13,WZ+13)}}
+  for(const w of walkers)walk(w,dt);stepEvents(dt);
+  for(const w of strollers){const sd=(p,z)=>p.v?Math.hypot(z-cam[0],p.x-cam[2]):Math.hypot(p.x-cam[0],z-cam[2]);if(!w.p||sd(w.p,w.z)>170){const n=PROM.filter(p=>sd(p,(p.a+p.b)/2)<150);if(!n.length){w.p=null;continue}w.p=pick(n);w.z=rnd(w.p.a,w.p.b)}w.z+=w.s*w.v*dt;w.t+=w.v*dt;if(w.z>w.p.b)w.s=-1;if(w.z<w.p.a)w.s=1}}
+function stepCity(dt){
+  if(fer){stepTraffic(dt);stepFx(dt);stepFerry(dt);return}
+  if(gig&&gig.hose){stepTraffic(dt);stepFx(dt);stepHose(dt);return}
+  stepTraffic(dt);record(dt);if(gig&&gig.k=='teach'){stepTeach(dt);if((T*4|0)!=((T-dt)*4|0))discover();return}const pw=carPower(),C={...car()};C.v*=pw.v*(sv.kid?.6:sv.tired>95?.7:1);C.a*=pw.a;if(boat){const w=boat.k=='sail'?windF():1;C.v=boat.v*w;C.a=3.4*Math.max(.3,w);C.t=.62}const R=jet?1.6:C.k=='bike'?1:1.5,go=race&&race.t<0?0:keys.gas,br=keys.brake,st=steerIn(),dry=pl.fuel<=0,slip=(1-rain*.45)*pw.b;
+  if(go&&!dry)pl.v+=C.a*(1-Math.max(0,pl.v)/C.v)*1.25*dt;
+  if(br&&(pl.v>.5||!dry))pl.v-=(pl.v>.5?24*slip:pl.v>-7?6:0)*dt;
+  if(!go&&!br)pl.v-=clamp(pl.v,-5*dt,5*dt);
+  pl.lat+=(st-pl.lat)*Math.min(1,dt*(8-rain*4));tip+=((go?-.02:br&&pl.v>1?.035:0)-tip)*Math.min(1,dt*5);
+  const av=Math.abs(pl.v);pl.h-=pl.lat*sv.sens*Math.sign(pl.v)*Math.min(av/6,1)*(2.05-Math.min(av,40)*.027)*(C.t||1)*dt;if(flat&&av>2&&wearing())pl.h+=Math.sin(T*3)*.05*dt+.05*dt;
+  // lane help: with no steering, the car settles along the road
+  if(sv.assist&&!jet&&Math.abs(st)<.04&&Math.abs(pl.lat)<.25&&pl.v>4){let q=null;if(!outCity(pl.x,pl.z))q=Math.round(pl.h/1.5708)*1.5708;else if(pl.y>RY-.1){const n=ringNear(pl.x,pl.z);q=Math.cos(n.h-pl.h)>0?n.h:n.h+Math.PI}if(q!==null){const a=angd(q,pl.h);if(Math.abs(a)<.24)pl.h+=a*Math.min(1,dt*1.9)}}
+  pl.x+=Math.sin(pl.h)*pl.v*dt;pl.z+=Math.cos(pl.h)*pl.v*dt;crashT-=dt;radT-=dt;heat=Math.max(0,heat-dt*.12);
+  const boom=(f,t)=>{if(crashT<0&&f>6&&!boat){crashT=1.1;bump();hurt(f);gigHit(f);if(job)job.hits=(job.hits||0)+1;if(t&&!t.run&&!race&&!roam){heat+=1;if(heat>=3&&!ms)spawnCop()}if(ms&&ms.hp){if(--ms.hp<=0){endMission(0,ms.d.lose||'التورتة بقت بسبوسة.');return}toast(`فاضل ${num(ms.hp)} خبطات وتضيع!`,1.6)}
+      if(bus&&bus.st=='run')busBump();if(job){job.mood-=(f>15?25:14)*(C.h||1);say(pick(['حاسب يا أسطى!','يا ساتر يا رب!','براحة، العمر مش بعزقة!']));vo(pick(['#hit','#hit2']),+fem(job.m))}}};
+  const h=collide(pl,R);if(h){const into=-(Math.sin(pl.h)*h[0]+Math.cos(pl.h)*h[1])*Math.sign(pl.v);if(into>.15){boom(av*into);pl.v*=1-Math.min(.95,into*into*14*dt+(into>.7?.5:0))}}
+  if(mode!='play'||paused)return;
+  if(!jet)for(const c of traffic){if(Math.abs(pl.x-c.x)>8||Math.abs(pl.z-c.z)>8)continue;const n=hitCar(c,pl,C.k=='bike'?.55:.95);if(!n)continue;
+      if(c.run&&ms){if(ms.cd<0&&ms.d.k=='chase'){ms.cd=2.5;bump();c.mx-=1;c.v=20;pl.v*=.7;if(++ms.hits>=3){endMission(1);return}toast(`خبطة ${num(ms.hits)} من ٣`,1.4)}}
+      else if(c.flee)fleeHit(c);else{const cx=Math.sin(c.h)*c.v-Math.sin(pl.h)*pl.v,cz=Math.cos(c.h)*c.v-Math.cos(pl.h)*pl.v;const cl=Math.max(0,cx*n[0]+cz*n[1]);boom(cl,c);if(mode!='play'||paused)return;pl.v*=1-clamp(cl/(Math.abs(pl.v)+2),0,.85);if(cl>1)c.v*=.4;if(c.wait>=0){c.wait=-2;HONK.push(c)}}}
+  if(!jet&&outCity(pl.x,pl.z))for(const c of ringCars){if(c.s<0||Math.abs(pl.x-c.x)>8||Math.abs(pl.z-c.z)>8)continue;const n=hitCar(c,pl,.95);if(n){boom(Math.abs(pl.v*Math.cos(pl.h-c.h)-c.v)*.7,c);if(mode!='play'||paused)return;const cl=-(Math.sin(pl.h)*pl.v-Math.sin(c.h)*c.v)*n[0]-(Math.cos(pl.h)*pl.v-Math.cos(c.h)*c.v)*n[1];pl.v*=1-clamp(cl/(Math.abs(pl.v)+2),0,.8);if(cl>1)c.v*=.6}}
+  collide(pl,R);
+  if(!jet){const f=1.4,s=Math.sin(pl.h)*f,c=Math.cos(pl.h)*f,a=heightAt(pl.x+s,pl.z+c),b=heightAt(pl.x-s,pl.z-c);pl.y=(a+b)/2;pl.slope+=(Math.atan2(a-b,2*f)-pl.slope)*Math.min(1,dt*12)}else pl.y=pl.slope=0;
+  if(!jet)stepBody(dt,pl.v,pl.h,pl.x,pl.z,C.k);stepFx(dt);
+  if((T*4|0)!=((T-dt)*4|0)&&!jet)discover();
+  stepWear(dt,av,br);if(paused)return;stepTut(dt);kmA+=av*dt;if(kmA>100){kmA-=100;mark('km',.1);if(outCity(pl.x,pl.z))mark('ring',.1)}
+  if(!race&&!jet&&!roam&&!sv.kid)pl.fuel=Math.max(0,pl.fuel-(av*.022+(go?.1:0))*C.f*dt);
+  if(pl.fuel<=0&&av<.6){const f=Math.min(sv.money,100);earn(-f);pl.fuel=35;toast(`البنزين خلص! الونش كلفك ${num(f)} جنيه`,3.5)}
+  stepFuel(dt,av);if(mode!='play'||paused)return;
+  stepLaw(dt,av);if(!ms&&!race&&!cop&&!roam&&owed()>=600&&av>5&&!outCity(pl.x,pl.z)&&lawCool<0){lawCool=60;spawnCop();toast('عليك مخالفات كتير! البوليس بيدوّر عليك',3)}
+  stepTalk(dt);stepInspector(dt);
+  if(cop){stepCop(dt);if(!ms&&mode!='play'||paused)return}
+  if(race){race.t+=dt;const c=RACE[race.i];if(Math.hypot(c[0]*P-pl.x,c[1]*P-pl.z)<13){beep(900,.15);if(++race.i==RACE.length){const t=race.t,p=t<78?200:t<100?100:40,nb=!sv[RB]||t<sv[RB];const rv=rivalResult('RALHFPSGT'[CITY],Math.round(t*10)/10);if(nb)sv[RB]=Math.round(t*10)/10;earn(p);cash();race=null;pl.v=0;dialog('خط النهاية',`وصلت في ${num(t)} ثانية وكسبت ${num(p)} جنيه.${nb?' رقم قياسي جديد!':''}${rv}`,[['سباق تاني',startRace],['الرئيسية',menu]])}}}
+  else if(ms)stepMission(dt);
+  else if(gig)stepGig(dt);
+  else if(boat)stepBoat(dt);
+  else if(roam);
+  else if(bus)stepBus(dt);
+  else if(!job){if((T|0)%4==0&&(T|0)!=((T-dt)|0))fillRiders();const i=boarding||deal?-1:riders.findIndex(r=>dist(r,pl)<10&&!(r.no>T));if(i>=0&&av<2&&!cop){const r=riders[i];let to;if(tutOn())to=PLACES.filter(p=>!p.bridge&&dist(p,r)>120).reduce((a,b)=>dist(b,r)<dist(a,r)?b:a);else do to=pick(PLACES);while(to.bridge||dist(to,r)<130||dist(to,r)>520);startDeal(r,r.to||to)}
+      else if(i>=0)say(cop?'الزبون خايف من البوليس اللي وراك':'وقّف جنب الزبون',.6)}
+  else{if(!sv.kid)job.t-=dt;if(dist(job.to,pl)<10){if(av<4){const late=job.t<0,q=clamp(job.mood/100,0,1.25)*clamp(.55+job.t/job.lim,0,1),stars=clamp(Math.round(1+q*4.4),1,5),tp=late?0:job.fare*.5*q*homeBonus()*tipK();const j=job,dr=doorAt();walker(j.m,dr[0],dr[1],j.to.x+rnd(-6,6),j.to.z-5.8,null,1);vo(late?'#late':pick(['#bye1','#bye2','#bye3']),+fem(j.m),voR(j.n));if(j.reg!==undefined)regDone(j);sv.trips++;sv.stars+=stars;mark('trip');if(!j.hits)mark('clean');addXP(4+stars);if(!late&&!tutOn()&&!j.thief&&Math.random()<.08){jobDone(j,stars,late,tp);haggle(j,tp);return}earn(job.fare+tp);save();cash();
+      toast(`${num(job.fare)} جنيه أجرة`+(tp>1?` و${num(tp)} بقشيش`:'')+`. تقييم ${num(stars)} من ٥`,3.6);job=null;jobDone(j,stars,late,tp);fillRiders()}else say('وقّف هنا',.6)}}
+}

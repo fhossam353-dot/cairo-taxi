@@ -1,0 +1,79 @@
+'use strict';
+/* الورشة والصيانة: ألوان وجنوط وكتابة وتزويد، وتلف بيبان على العربية */
+const PAINT=[['الأصلي',0,0],['أحمر',0xb3231c,150],['أزرق',0x1f4f9c,150],['أخضر زيتي',0x46583a,150],['برتقالي',0xd8661c,150],['أسود',0x15171b,200],['فضي',0xb4b9be,200],['بنفسجي',0x5b3478,250],['دهبي',0xb98a2e,400]];
+const RIMS=[['الأصلي',0,0],['أسود',0x202226,120],['دهبي',0xd8a63a,220],['أحمر',0xb0261e,180],['أبيض',0xf0f0ec,120]];
+const HORNS=[['العادي',0],['كلاكس بلدي',80],['كلاكس نقل',150],['زفة',250],['زمارة هوا',200],['تلات نغمات',160],['أووجا زمان',220],['صفارة قطر',300],['مزمار بلدي',260]];
+const WORDS=['','ما شاء الله','سيبها على الله','رزقي على الله','الصبر جميل','خليك في حالك','أسطى القاهرة','براحة يا عم','يا رب سترك'];
+const LEVELS=[0,300,700,1500];
+const iv=(v,a,b)=>Number.isInteger(v)?clamp(v,a,b):a;
+let TRY=null; // a look being tried on in the workshop: {i,k,v,p,name}
+function modOf(i,raw){const o=sv.mod[i]&&typeof sv.mod[i]=='object'?sv.mod[i]:{},m=modRaw(o);if(TRY&&TRY.i==i&&!raw&&TRY.k!='deco')m[TRY.k]=TRY.v;return m}
+function modRaw(o){return{c:iv(o.c,0,PAINT.length-1),r:iv(o.r,0,RIMS.length-1),k:iv(o.k,0,255),h:iv(o.h,0,HORNS.length-1),e:iv(o.e,0,3),b:iv(o.b,0,3),t:typeof o.t=='string'?o.t.slice(0,20):'',tire:Number.isFinite(o.tire)?clamp(o.tire,0,100):100,oil:Number.isFinite(o.oil)?clamp(o.oil,0,100):100,body:Number.isFinite(o.body)?clamp(o.body,0,100):100}}
+const setMod=(i,k,v)=>{const m=modOf(i,1);m[k]=v;sv.mod[i]=m};
+const dentLv=b=>b>78?0:b>50?1:b>25?2:3;
+// pushes parts of the body in, more with every damage level (only on the vehicles built here; the real models get scratches)
+function dent(m,lv,L){if(!lv)return m;const v=m.v,C=[[.6,.7,L*.95],[-.7,.75,-L*.95],[-.55,.62,L*.9],[.85,.7,-L*.3],[-.86,.7,L*.35],[.3,.85,-L]].slice(0,lv*2);for(let i=0;i<v.length;i+=ST){let k=0;for(const[x,y,z]of C){const d=(v[i]-x)**2*2.2+(v[i+1]-y)**2*3+(v[i+2]-z)**2*2;k+=Math.exp(-d*4.5)}if(k>.02){const n=Math.sin(v[i]*31+v[i+2]*23)*.35+.8,q=Math.min(.17,k*.075*lv*n);v[i]-=v[i+3]*q;v[i+1]-=v[i+4]*q*.6;v[i+2]-=v[i+5]*q;if(k>.55){v[i+6]*=.72;v[i+7]*=.7;v[i+8]*=.68}}}return m}
+// which model each car of the garage uses, its own colours, and where the back lettering and the plates go
+const BODY={taxi:['taxi',0xf6f6f0],old:['taxi',0x141518,0xf2f2ec],van:['postvan',0xf3f3ee],suv:['suv',0x2b3f35],sport:['sport',0xc41e18],mal:['sedan',0x7a1f1c],pick:['pickup',0xf0f0ea],bus:['citybus',0xffffff],amb:['ambulance',0xffffff],tow:['towtruck',0xffffff],cop:['police',0xffffff]};
+const BACK={box80:[.74,-2.07,.09],mini70:[.98,-1.5,.07],wood:[.8,-2.42,.1],van:[1.02,-2.53,.15],taxi:[.76,-2.118,.1],old:[.76,-2.118,.1],mal:[.76,-2.17,.1],suv:[1.0,-2.383,.12],sport:[.82,-2.11,.08],pick:[.86,-2.502,.13],bus:[1.05,-4.86,.24],tuk:[1.9,-1.44,.13]};
+const PLATE={van:[.62,2.6,-2.525],taxi:[.42,2.245,-2.24],old:[.42,2.245,-2.24],mal:[.44,2.235,-2.235],suv:[.64,2.475,-2.415],sport:[.36,2.1,-2.15],pick:[.62,2.565,-2.535],bus:[.62,4.995,-4.965],amb:[.6,2.82,-2.84],tow:[.6,2.97,-2.99]};
+function dressCar(i){const c=CARS[i];if(c.k=='fire')return rigUp(rigOf(fireMesh));if(c.k=='truck')return tractorM();const o=modOf(i),b=BACK[c.k],B=BODY[c.k],lv=dentLv(o.body),col=c.k=='taxi'||c.k=='old'?0:PAINT[o.c][1],dark=c.k=='taxi'||c.k=='van'&&!col||c.k=='pick'&&!col;
+  if(!B){RIMC=RIMS[o.r][1]||null;const{m,w}=rigOf(()=>carMesh(c.k,col||undefined));RIMC=null;dent(m,lv,1.1);if(o.t&&b)signText(m,o.t,[0,b[0],b[1]],[-1,0,0],[0,1,0],b[2],0xf6e6b4,3,1.15);return rigUp({m,w})}
+  const e=new Mesh(),p=PLATE[c.k];if(o.t&&b)signText(e,o.t,[0,b[0],b[1]],[-1,0,0],[0,1,0],b[2],dark?0x9c1c16:0xf6e6b4,3,c.k=='bus'?1.9:1.2);
+  if(p){const n='ط ص ر  '+['٤٧١','٢٨٣','٩١٦','١٥٤','٦٣٢','٧٠٨','٣٥٩','٨٢٤','٥١٧','٢٤٦'][i%10];for(const[z,s]of[[p[1],1],[p[2],-1]]){e.box(0,p[0]-.08,z,.52,.17,.02,0xf2f2ee).box(0,p[0]+.05,z+s*.006,.52,.045,.015,0x2a6ab8);signText(e,n,[0,p[0]-.015,z+s*.016],[s,0,0],[0,1,0],.1,0x111214,0,.48)}}
+  if(o.k)kitMesh(e,c.k,o.k);
+  const M=car3d(B[0],col||B[1],col||B[2]||B[1],[upload(e)]);M.rim=RIMS[o.r][1]?lin3(RIMS[o.r][1]).map(v=>v*2.2):null;M.dm=lv*.33;return M}
+function redress(i){const g=carM[i];if(g)g.car?g.ex.forEach(drop):drop(g.rig?g.rig.b:g);carM[i]=dressCar(i)}
+/* ---------- wear and breakdowns ---------- */
+let flat=0,wearT=0,said={};
+const wearing=()=>mode=='play'&&!jet&&!race&&!ms; // a mission clock never runs on a flat tyre
+const myCar=()=>bus?4:sv.car;
+function stepWear(dt,av,braking){if(!wearing()||tutOn()||sv.kid)return;const i=myCar(),k=av*dt/1000; // kilometres
+  if((wearT-=dt)<0){wearT=1;const m=modOf(i);if(m.tire<20&&!said.t){said.t=1;toast('الكاوتش قرّب ينام. عدّي على الورشة أو أي بنزينة',3)}if(m.oil<18&&!said.o){said.o=1;toast('الزيت محتاج تغيير. عدّي على الورشة أو أي بنزينة',3)}if(!flat&&m.tire<8&&av>6&&Math.random()<.05){flat=1;bump();toast('الكاوتش نام! وقّف وغيّره',3)}}
+  if(!sv.mod[i])sv.mod[i]=modOf(i);const m=sv.mod[i];m.tire=Math.max(0,(m.tire??100)-k*5.5-(braking&&av>12?dt*.12:0));m.oil=Math.max(0,(m.oil??100)-k*3.6);
+  if(flat&&av<.4&&!Talk&&!deal&&!boarding&&!paused){flat=2;pl.v=0;dialog('الكاوتش نام','معاك استبن في الشنطة، أو تطلب الونش يعملها لك.',[['أغيّره بإيدي، ٢٠ جنيه',()=>fixTire(20,18)],['الونش، ٦٠ جنيه',()=>fixTire(60,100)]])}}
+function fixTire(p,v){earn(-Math.min(sv.money,p));setMod(myCar(),'tire',v==100?100:Math.max(v,45));flat=0;said.t=0;$('sheet').hidden=true;paused=false;save();cash();toast('تمام، كمّل على بركة الله',2)}
+const carPower=()=>{const m=modOf(myCar()),w=wearing(),f=flat&&w,o=m.oil<6&&w;if(stall)return{v:.02,a:.01,b:1};const oh=car().yr==1&&oldT>.75?.72:1,ob=car().yr==3?.72:1;return{v:oh*(1+m.e*.06)*(f?.42:1)*(o?.72:1),a:(1+m.e*.12)*(f?.6:1)*(o?.75:1)*oh,b:ob*(1+m.b*.18)}};
+function hurt(f){if(!wearing()||tutOn()||sv.kid)return;const i=myCar(),m=modOf(i),a=dentLv(m.body);m.body=Math.max(0,m.body-clamp(f*.5,2,12));sv.mod[i]=m;if(dentLv(m.body)!=a)redress(i);if(m.body<25&&!said.b){said.b=1;toast('العربية اتبهدلت! الورشة تصلّحها',2.6)}}
+const fixCost=i=>{const m=modOf(i);return Math.round((100-m.tire)*.7+(100-m.oil)*.6+(100-m.body)*1.8)};
+function fixAll(i){const c=fixCost(i);if(sv.money<c)return false;earn(-c);const m=modOf(i);m.tire=m.oil=m.body=100;sv.mod[i]=m;flat=0;said={};redress(i);count('fix');save();cash();return true}
+/* ---------- the workshop screen ---------- */
+let wsTab='fix';
+function tryOff(){const t=TRY;TRY=null;if(t&&t.k!='deco')redress(t.i);$('wsTry').hidden=true}
+// put it on the car first; paying comes after you have seen it
+function tryOn(i,k,v,p,name,keep){const again=TRY&&TRY.k==k&&TRY.v===v;tryOff();if(again&&!keep){workshop();return}TRY={i,k,v,p,name};if(k=='h')horn(v);else if(k!='deco')redress(i);workshop()}
+function payTry(){const t=TRY;if(!t||sv.money<t.p)return;TRY=null;earn(-t.p);if(t.k=='deco'){sv.deco.push(t.v);sv.dOn.push(t.v)}else{setMod(t.i,t.k,t.v);redress(t.i)}cash();save();$('wsTry').hidden=true;toast('مبروك عليك!',1.4);workshop()}
+function wsBar(){const t=TRY,b=$('wsTry');b.hidden=!t;if(!t)return;const no=sv.money<t.p;b.replaceChildren(el('p',{},el('b',{textContent:t.name}),el('small',{textContent:t.k=='h'?'اسمعها تاني قبل ما تشتري':'ده شكلها على عربيتك'})),el('button',{className:'red',disabled:no,textContent:no?`ناقصك ${num(t.p-sv.money)}`:t.p?`اشتري بـ ${num(t.p)} جنيه`:'ركّبها',onclick:payTry}),el('button',{textContent:'رجّعها',onclick(){tryOff();workshop()}}))}
+function workshop(){const i=view,c=CARS[i],m=modOf(i,1),box=$('wsB'),taxi=c.k=='taxi'||c.k=='old';$('gMain').hidden=true;$('gWork').hidden=false;$('wsN').textContent=c.n;$('wsM').textContent=`معاك ${num(sv.money)} جنيه`;
+  $('wsT').replaceChildren(...[['fix','صيانة'],['k','شكل'],['d','الكابينة'],['c','لون'],['r','جنوط'],['t','كتابة'],['h','زمارة'],['e','موتور'],['b','فرامل']].map(([k,t])=>el('button',{textContent:t,className:wsTab==k?'on':'',onclick(){tryOff();wsTab=k;workshop()}})));wsBar();const on_=(k,v)=>TRY&&TRY.i==i&&TRY.k==k&&TRY.v===v;
+  const buy=(k,v,p,cur,name)=>el('button',{className:'mi'+(cur?' on':'')+(on_(k,v)?' try':''),disabled:(k=='e'||k=='b')&&!cur&&sv.money<p,onclick(){if(cur){if(TRY)tryOff();if(k=='h')horn(v);workshop();return}if(k=='e'||k=='b'){earn(-p);setMod(i,k,v);redress(i);save();cash();workshop();return}tryOn(i,k,v,p,name)}},name,el('span',{textContent:cur?'متركّب':on_(k,v)?'بتجرّبها':p?`${num(p)} جنيه`:'ببلاش'}));let k=[];
+  if(wsTab=='fix'){const row=(t,v)=>el('div',{className:'row'},el('span',{textContent:t}),el('div',{className:'bar'},Object.assign(document.createElement('i'),{style:`width:${v}%`}))),p=fixCost(i);k=[row('الكاوتش',m.tire),row('الزيت',m.oil),row('الصاج',m.body),el('button',{className:'mi',disabled:p<1||sv.money<p,onclick(){fixAll(i);workshop()}},p<1?'العربية زي الفل':'صلّح كل حاجة',el('span',{textContent:p<1?'':`${num(p)} جنيه`}))]}
+  if(wsTab=='c')k=taxi?[el('p',{textContent:'التاكسي لونه بالقانون. غيّر الجنوط أو اكتب على ضهره.'})]:PAINT.map(([n,,p],v)=>buy('c',v,p,m.c==v,n));
+  if(wsTab=='r')k=RIMS.map(([n,,p],v)=>buy('r',v,p,m.r==v,n));if(wsTab=='h')k=HORNS.map(([n,p],v)=>buy('h',v,p,m.h==v,n));
+  if(wsTab=='t'){if(!BACK[c.k])k=[el('p',{textContent:'مفيش مكان للكتابة على دي.'})];else{const inp=el('input',{type:'text',id:'wsText',maxLength:20,placeholder:'اكتب جملتك',value:WORDS.includes(m.t)?'':m.t,ariaLabel:'جملة على ضهر العربية'});k=[...WORDS.map(t=>buy('t',t,t?40:0,m.t==t,t||'من غير كتابة')),inp,el('button',{className:'mi',onclick(){const t=inp.value.trim().slice(0,20);if(t)tryOn(i,'t',t,60,t,1)}},'شوف جملتي على العربية',el('span',{textContent:`${num(60)} جنيه`}))]}}
+  if(wsTab=='k')k=!KIT[c.k]?[el('p',{textContent:'العربية دي مابتتزوقش من بره. جرّب اللون والجنوط.'})]:PARTS.map(([n,p],v)=>{const on=m.k>>v&1;return el('button',{className:'mi'+(on?' on':'')+(on_('k',m.k^1<<v)?' try':''),onclick(){if(on){tryOff();setMod(i,'k',m.k^1<<v);redress(i);save();workshop()}else tryOn(i,'k',m.k^1<<v,p,n)}},n,el('span',{textContent:on?'متركّب، دوس تشيله':on_('k',m.k^1<<v)?'بتجرّبها':`${num(p)} جنيه`}))});
+  if(wsTab=='d')k=[el('p',{textContent:'بتبان في كل عربياتك لما تسوق من جوه.'}),...CDEC.map(([id,n,p])=>{const h=sv.deco.includes(id),on=sv.dOn.includes(id);return el('button',{className:'mi'+(on?' on':'')+(on_('deco',id)?' try':''),onclick(){if(!h){tryOn(i,'deco',id,p,n);return}tryOff();sv.dOn=on?sv.dOn.filter(q=>q!=id):[...sv.dOn,id];save();workshop()}},n,el('span',{textContent:h?on?'ظاهر':'متشال':on_('deco',id)?'بتجرّبها':`${num(p)} جنيه`}))})];
+  for(const[q,t,d]of[['e','مستوى الموتور','سرعة وعزم أعلى'],['b','مستوى الفرامل','بتقف في مسافة أقصر']])if(wsTab==q)k=[el('p',{textContent:d}),...LEVELS.map((p,v)=>v<m[q]?null:buy(q,v,p-(LEVELS[m[q]]||0),m[q]==v,`${t} ${num(v)}`)).filter(Boolean)];
+  box.replaceChildren(...k)}
+/* ---------- body parts: bits added on top of the real models ---------- */
+const PARTS=[['شنطة على السقف',180],['جناح ورا',220],['دعامية قدام',160],['نيون تحت العربية',260],['كشافات سقف',140],['فتحة على الكبوت',120],['شكمان مزدوج',150],['جوانب سفلية',130]];
+// measured on the real models: where every part must sit so nothing hangs in the air (tools/build/fit.py)
+// rack: top, from, to, half width. lamp: height in the middle, at the sides, place, half width. wing: height, place, posts, how tall. bar: nose, lower and upper tube
+// side: half width, height, middle, length. pipe: tail, height. scoop: place, bonnet height in front, in the middle
+const FIT={taxi:{W:.872,rack:[1.256,-.902,-.32,.576],lamp:[1.216,1.208,.2,.52],wing:[.88,-1.99,.48,.25],bar:[2.232,.4,.62],side:[.768,.2,.115,1.7],pipe:[-2.2,.27],scoop:[1.38,.768,.816]},
+mal:{W:.984,rack:[1.368,-1.04,.1,.65],lamp:[1.328,1.328,.16,.59],wing:[.896,-1.98,.54,.25],bar:[2.224,.4,.64],side:[.808,.2,.017,1.93],pipe:[-2.2,.27],scoop:[1.37,.848,.88]},
+van:{W:1.02,rack:[1.93,-2.2,.76,.7],lamp:[1.904,1.824,.84,.63],wing:[1.84,-2.36,.58,.12],bar:[2.576,.5,.84],side:[.904,.34,.07,2.3],pipe:[-2.59,.34],scoop:[1.8,1.24,1.25]},
+suv:{W:1.02,rack:[1.775,-1.8,.05,.72],lamp:[1.73,1.722,.4,.66],wing:[1.648,-2.18,.6,.13],bar:[2.464,.5,.84],side:[.904,.34,.07,2.0],pipe:[-2.376,.36],scoop:[1.61,1.16,1.208]},
+sport:{W:.92,rack:[1.136,-.55,.3,.4],lamp:[1.045,.99,.4,.4],wing:[.872,-1.89,.5,.3],bar:[2.088,.3,.46],side:[.912,.2,-.134,1.88],pipe:[-2.096,.3],scoop:[1.06,.696,.832]},
+pick:{W:1.0,rack:[1.648,-.53,.51,.66],lamp:[1.592,1.592,.58,.6],wing:[1.15,-2.41,.6,.26],bar:[2.544,.5,.84],side:[.832,.34,.117,2.27],pipe:[-2.504,.36],scoop:[1.69,1.12,1.152]},
+bus:{W:1.25,rack:[2.216,-1.1,1.4,.87],lamp:[2.34,2.32,3.9,.8],wing:[2.34,-4.2,.73,.16],bar:[4.975,.5,.84],side:[1.09,.34,.2,4.6],pipe:[-4.93,.4]}};FIT.old=FIT.taxi;
+const KIT=FIT;
+function kitMesh(e,k,b){const f=FIT[k],has=v=>b>>v&1,D=0x1a1b1f;if(!f)return;const W=f.W;
+  if(has(0)){const[y,a,c,w]=f.rack,t=y+.055,m=(a+c)/2,l=c-a;for(const s of[-1,1]){e.limb([s*w,t,a],[s*w,t,c],.02,.02,0xb9bec4,4,6);for(const z of[a+.03,c-.03])e.limb([s*w,y-.07,z],[s*w,t,z],.018,.018,0x8e959d,4,6)}const n=l>1.6?5:l>.9?4:3;for(let i=0;i<n;i++)e.limb([-w,t,a+l*i/(n-1)],[w,t,a+l*i/(n-1)],.016,.016,0xb9bec4,4,6);const d=Math.min(l*.8,1.1);e.box(-w*.45,t+.015,m,w*.84,.24,d,0x7a3a24,0,.03,.03,.03).box(w*.45,t+.015,m,w*.78,.18,d*.86,0x2a4a6a,0,.03,.03,.03)}
+  if(has(1)){const[y,z,p,h]=f.wing;e.box(0,y+h,z-.02,W*1.66,.04,.3,D,4,.02,.03,.02);for(const s of[-1,1])e.box(s*p,y-.04,z,.045,h+.05,.16,D,4).box(s*W*.83,y+h-.05,z-.02,.025,.14,.32,D,4)}
+  if(has(2)){const[z,a,c]=f.bar,r=W*.68,g=W*.42,m=(a+c)/2;for(const y of[a,c])e.limb([-r,y,z+.05],[r,y,z+.05],.032,.032,0xc9ced4,4,8);for(const s of[-1,1])e.limb([s*r,a,z+.05],[s*r,c,z+.05],.032,.032,0xc9ced4,4,8).limb([s*g,a-.04,z-.12],[s*g,a,z+.05],.03,.03,0xc9ced4,4,8).cone(s*W*.5,m,z+.09,.07,.07,.05,12,0xffe9b0,8)}
+  if(has(3)){const[x,y,c,l]=f.side,q=l/2+.55;for(const s of[-1,1])e.box(s*(x-.05),y-.07,c,.04,.035,l,0x28e0ff,8);e.quad([-W*1.04,.03,c+q],[W*1.04,.03,c+q],[W*1.04,.03,c-q],[-W*1.04,.03,c-q],0x0a4c5c,3)}
+  if(has(4)){const[y,ys,z,w]=f.lamp;e.box(0,y+.03,z,w*2,.04,.07,D);for(const s of[-1,1])e.box(s*w*.94,ys-.04,z,.05,y-ys+.1,.07,D);for(let i=-2;i<=2;i++)e.box(i*w*.41,y+.065,z,w*.33,.105,.08,0x2a2c31).box(i*w*.41,y+.08,z+.045,w*.28,.078,.02,0xfff2c8,8)}
+  if(has(5)&&f.scoop){const[z,a,c]=f.scoop,h=c-a+.1;e.box(0,a-.02,z,.56,h,.56,D,4,.05,.02,.24).box(0,a+.025,z+.275,.44,h-.06,.03,0x050506)}
+  if(has(6)){const[z,y]=f.pipe;for(const s of[-1,1])e.limb([s*W*.55,y,z+.3],[s*W*.55,y,z-.05],.052,.055,0xd6dade,4,10).limb([s*W*.55,y,z-.04],[s*W*.55,y,z-.054],.042,.042,0x050506,0,10)}
+  if(has(7)){const[x,y,c,l]=f.side;for(const s of[-1,1])e.box(s*(x-.005),y-.06,c,.07,.12,l,D,4,.02).box(s*(x+.027),y-.02,c,.02,.028,l*.98,0xc23c2c)}}

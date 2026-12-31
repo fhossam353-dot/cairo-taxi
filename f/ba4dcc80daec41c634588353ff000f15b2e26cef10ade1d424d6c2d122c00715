@@ -1,0 +1,38 @@
+'use strict';
+/* شغل الميكروباص: موقف، وخط، وناس بتركب وتنزل في محطاتها */
+const SEATS=14;
+const STANDS=HRG?RSTANDS:DLT?DSTANDS:SIW?SSTANDS:PTS?PSTANDS:FYM?FSTANDS:SHM?HSTANDS:LXR?LSTANDS:ALX?ASTANDS:[
+ {n:'موقف رمسيس',p:'محطة مصر',rk:0,L:[['ميدان التحرير','الدقي','ميدان الجيزة','شارع الهرم','الأهرامات'],['العتبة','السيدة زينب','مجرى العيون','جامع عمرو','المعادي'],['العباسية','قصر البارون','النزهة','مطار القاهرة']]},
+ {n:'موقف الجيزة',p:'ميدان الجيزة',rk:0,L:[['جامعة القاهرة','الدقي','دار الأوبرا','ميدان التحرير'],['بولاق الدكرور','المهندسين','العجوزة','الكيت كات'],['شارع الهرم','الأهرامات','سقارة']]},
+ {n:'موقف العتبة',p:'العتبة',rk:1,L:[['الجامع الأزهر','باب زويلة','السلطان حسن','القلعة'],['خان الخليلي','العباسية','استاد القاهرة','مدينة نصر']]},
+ {n:'موقف العباسية',p:'العباسية',rk:2,L:[['الكاتدرائية المرقسية','محطة مصر','باب الفتوح','خان الخليلي'],['استاد القاهرة','المنصة','المقطم','التجمع الخامس']]},
+ {n:'موقف المعادي',p:'المعادي',rk:3,L:[['طرة','وادي دجلة','حلوان'],['الكنيسة المعلقة','قصر المنيل','مجمع التحرير','ميدان التحرير']]}];
+for(const s of STANDS){const p=PLACES.find(q=>q.n==s.p);s.x=p.x;s.z=p.z}
+let bus=null;const movers=[]; // movers: people walking between the kerb and the door
+const doorAt=()=>{const s=Math.sin(pl.h),c=Math.cos(pl.h);return[pl.x-c*1.35+s*.55,pl.z+s*1.35+c*.55]}; // sliding door, right-hand side
+const queueSpot=(st,k)=>({x:st.x-7+(k%9)*1.55,z:st.z-5.4-(k/9|0)*.95});
+function startBus(){if(ms||race||roam||job)resetCity();bus={st:'go',stand:near(STANDS.filter(s=>s.rk<=rankNow())),pax:[],queue:[],wait:[],t:0,money:0,rode:0,hits:0,i:0,line:null,off:0};pl.v=0;movers.length=0;enterCity();toast(`روح ${bus.stand.n} وحمّل`,3)}
+function chooseLine(){const b=bus,st=b.stand;pl.v=0;dialog(st.n,'اختار خطك. الناس بتركب على طول أول ما تختار.',[...st.L.map(l=>[`${st.p}، ${l[l.length-1]} (${num(l.length)} محطات)`,()=>{$('sheet').hidden=true;paused=false;b.line=[st.p,...l].map(pp);b.st='load';b.t=.6;b.i=1;b.queue=Array.from({length:18},(_,k)=>({m:folkOf(),...queueSpot(st,k)}));say('يلا يا جماعة، على الواسع!')}]),['مش دلوقتي',()=>{$('sheet').hidden=true;paused=false;b.skip=8}]])}
+const fareOf=(a,b)=>5+(b-a)*2.5;
+function busWait(){const b=bus,p=b.line[b.i];b.wait=b.i<b.line.length-1?Array.from({length:rnd(4)|0},(_,k)=>({m:folkOf(),x:p.x-3+k*1.4,z:p.z-5.4})):[];b.called=false;b.stop=false}
+function walker(m,x,z,tx,tz,done,fade=0){movers.push({m,x,z,tx,tz,t:rnd(3),h:0,done,fade})}
+function board(w){const b=bus,[x,z]=doorAt();b.coming=(b.coming||0)+1;walker(w.m,w.x,w.z,x,z,()=>{b.coming--;if(bus!==b)return;b.pax.push({m:w.m,from:b.i-(b.st=='load'?1:0),to:Math.min(b.line.length-1,b.i+(rnd(b.line.length-b.i)|0)+(b.st=='run'?1:0))});b.rode++;beep(620,.06,'triangle',.06)})}
+function alight(){const b=bus,k=b.pax.findIndex(p=>p.to<=b.i);if(k<0)return false;mark('bus');const p=b.pax.splice(k,1)[0],[x,z]=doorAt(),f=Math.round(fareOf(p.from,b.i)*rankPay());b.money+=f;sv.money+=f;beep(880,.08,'triangle',.08);const st=b.line[b.i];walker(p.m,x,z,st.x+rnd(-14,14),st.z-5.6-rnd(0,1.5),null,1);return true}
+function stepBus(dt){const b=bus,av=Math.abs(pl.v);if(b.skip>0)b.skip-=dt;
+  if(b.st=='go'){if(dist(b.stand,pl)<11&&!(b.skip>0)){if(av<2)chooseLine();else say('وقّف في الموقف',.6)}return}
+  if(b.st=='load'){const d=dist(b.stand,pl);if((b.t-=dt)<0&&av<1&&d<14&&b.queue.length&&b.pax.length+(b.coming||0)<SEATS){b.t=.62;board(b.queue.shift())}
+    if(b.pax.length>=SEATS&&!b.full){b.full=1;toast('اتملت! يلا بينا',2)}
+    if(d>16){if(!b.pax.length){b.st='go';b.queue=[];toast('مشيت فاضي! ارجع الموقف')}else{b.st='run';busWait();toast(`أول محطة: ${b.line[1].n}`,2.4)}}return}
+  const p=b.line[b.i],d=dist(p,pl);if(d<75&&!b.called){b.called=true;if(b.pax.some(q=>q.to<=b.i))say(pick(['على جنب يا أسطى!','المحطة الجاية لو سمحت!',`نازل ${p.n} يا ريس!`]))}
+  if(d<11&&av<1.5){if(!b.stop){b.stop=true;b.t=.5}if((b.t-=dt)<0){b.t=.55;if(!alight()){if(b.wait.length&&b.pax.length+(b.coming||0)<SEATS)board(b.wait.shift());else if(!(b.coming>0)){if(b.i>=b.line.length-1){endBus();return}b.i++;save();busWait();toast(`المحطة الجاية: ${b.line[b.i].n}`,2.4)}}}}
+  else if(b.stop&&d>16){const left=b.pax.filter(q=>q.to<=b.i).length;if(left){say('يا أسطى! لسه نازلين!');for(const q of b.pax)if(q.to<=b.i)q.to=Math.min(b.line.length-1,b.i+1)}if(b.i<b.line.length-1){b.i++;busWait()}}
+  else if(d<11)say('وقّف علشان الناس تنزل',.6)}
+function endBus(){const b=bus,x=b.hits?0:Math.round(b.money*.2);earn(x);sv.trips++;sv.stars+=clamp(5-b.hits,1,5);sv.lines=(sv.lines||0)+1;mark('line');addXP(14);save();cash();pl.v=0;
+  dialog('آخر الخط',`نقلت ${num(b.rode)} راكب، وكسبت ${num(b.money)} جنيه${x?`، وزيادة ${num(x)} جنيه علشان ماخبطتش`:''}. حمد الله على السلامة.`,[['خط تاني',startBus],['بدّل للتاكسي',()=>{bus=null;play()}],['الرئيسية',menu]])}
+function busBump(){bus.hits++;if(bus.pax.length)say(pick(['براحة يا أسطى، معانا عيال!','يا عم إحنا بني آدمين!','نزّلني هنا، أمشي أحسن!']))}
+function stepMovers(dt){for(let i=movers.length;i--;){const w=movers[i],dx=w.tx-w.x,dz=w.tz-w.z,d=Math.hypot(dx,dz);if(d<.25){movers.splice(i,1);if(w.done)w.done();continue}w.h=Math.atan2(dx,dz);const s=Math.min(d,dt*1.75);w.t+=s;w.x+=dx/d*s;w.z+=dz/d*s}}
+function swapCar(){if(ms||race||roam)return;if(Math.abs(pl.v)>2){say('وقّف الأول علشان تبدّل');return}if(job||bus&&bus.st!='go'){say(job?'وصّل الزبون الأول':'خلّص الخط الأول');return}if(bus){bus=null;fillRiders();padLabels();toast('بقيت على التاكسي. دوّر على زبون')}else{startBus()}beep(300,.1);beep(450,.12,'triangle',.12,.08)}
+/* people at the stands and stops */
+function drawBusFolk(vis){for(const w of movers)drawFolk(w.m,w.x,.12,w.z,w.h,w.t*4.3,1);
+  for(const st of STANDS)if(vis(st)&&Math.hypot(st.x-cam[0],st.z-cam[2])<140&&!(bus&&bus.st=='load'&&bus.stand==st))for(let k=0;k<9;k++){const q=queueSpot(st,k);drawFolk(folkOf(k*.283+st.n.length*.171),q.x,.18,q.z,Math.sin(T*.3+k)*.5,0,0,bus&&k==2&&dist(st,pl)<60)}
+  if(bus){for(const q of bus.queue)drawFolk(q.m,q.x,.18,q.z,.2,0,0,false);for(const q of bus.wait)drawFolk(q.m,q.x,.18,q.z,0,0,0,dist(q,pl)<70)}}

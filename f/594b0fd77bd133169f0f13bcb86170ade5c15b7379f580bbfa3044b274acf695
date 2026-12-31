@@ -1,0 +1,37 @@
+'use strict';
+/* راديو العربية: محطات اللعبة + أغاني اللاعب من موبايله. الأغاني مابتخرجش من الجهاز */
+const MINE=4,Native=()=>!!(window.App&&App.pickMusic);
+const Songs={list:[],i:-1,on:false,open:false,hold:false,cold:false,el:null,urls:[]};
+const IC={play:'M7 4v16l13-8z',pause:'M6 4h4.500v16H6zM13.500 4H18v16h-4.500z',stop:'M5 5h14v14H5z',next:'M4 5v14l9-7zM13 5v14l9-7z',prev:'M20 5v14l-9-7zM11 5v14l-9-7z',shuf:'M3 6h4l9 10h2v-3l4 4-4 4v-3h-3L6 8.500H3zM3 18h4l2.300-2.600-1.500-1.700L6 15.500H3zM12.700 9.900 14.300 11.700 16 9.500h2v3l4-4-4-4v3h-3z'};
+const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('viewBox','0 0 24 24');p.setAttribute('d',IC[k]);s.append(p);return s};
+const playing=()=>sv.radio>0&&!Songs.hold;
+// play and pause work for the game's stations and for the player's own songs
+function radioPlay(on=!playing()){audio();if(on&&!sv.radio)sv.radio=Songs.list.length?MINE:1;Songs.hold=!on;if(on&&sv.radio==MINE&&Songs.cold){Songs.cold=false;playSong(Math.max(0,Songs.i))}save();syncSongs();drawSongs()}
+function radioStop(){Songs.hold=true;Songs.cold=true;syncSongs();if(!Native()&&Songs.el)Songs.el.currentTime=0;drawSongs()}
+function radioSkip(d){audio();Songs.hold=Songs.cold=false;if(Songs.list.length&&(sv.radio==MINE||!sv.radio)){sv.radio=MINE;nextSong(d)}else{sv.radio=(Math.max(1,sv.radio)-1+d+3)%3+1;toast('شغال: '+STN[sv.radio],2)}save();syncSongs();drawSongs()}
+try{if(Native())Songs.list=JSON.parse(App.songs())}catch(e){}
+function songVol(){if(Native())App.songVolume(sv.mus);else if(Songs.el)Songs.el.volume=sv.mus}
+function playSong(i){const n=Songs.list.length;if(!n)return;i=(i+n)%n;Songs.i=sv.song=i;Songs.on=true;Songs.hold=Songs.cold=false;songVol();if(Native())App.playSong(i);else{if(!Songs.el){Songs.el=new Audio();Songs.el.onended=onSongEnd;Songs.el.onerror=()=>onSongErr()}Songs.el.src=Songs.urls[i];Songs.el.volume=sv.mus;Songs.el.play().catch(()=>{Songs.on=false})}
+  if(mode=='play'||mode=='hw')toast('شغال: '+Songs.list[i],2.2);drawSongs()}
+function nextSong(d=1){const n=Songs.list.length;if(!n)return;let i=Songs.i+d;if(sv.shuf&&n>2)do i=rnd(n)|0;while(i==Songs.i);playSong(i)}
+let bad=0;function onSongEnd(){bad=0;nextSong(1)}
+function onSongErr(){if(++bad>=Math.min(4,Songs.list.length)){Songs.on=false;bad=0;sv.radio=0;toast('مش قادرين نشغّل الأغاني دي. اختارها من جديد.',3);drawSongs()}else nextSong(1)}
+// called by the app after the player picked files or a folder
+function onSongs(list,note){Songs.list=list;if(list.length){sv.radio=MINE;save();playSong(0)}else if(note)toast(note,3);drawSongs()}
+function syncSongs(){const want=!Songs.hold&&sv.radio==MINE&&Songs.list.length>0&&!document.hidden&&(Songs.open||mode=='play'||mode=='hw'||mode=='post');if(want==Songs.on)return;
+  if(!want){Songs.on=false;Native()?App.pauseSong():Songs.el&&Songs.el.pause()}else if(Songs.i<0)playSong(clamp(sv.song|0,0,Songs.list.length-1));else{Songs.on=true;songVol();Native()?App.resumeSong():Songs.el&&Songs.el.play().catch(()=>{})}}
+setInterval(syncSongs,400);
+function pickSongs(folder){if(Native()){App.pickMusic(!!folder);return}
+  const f=document.createElement('input');f.type='file';f.multiple=true;if(folder)f.webkitdirectory=true;else f.accept='audio/*,.mp3,.m4a,.ogg,.wav';f.onchange=()=>addSongs([...f.files]);f.click()}
+function addSongs(files){const a=files.filter(f=>/^audio\//.test(f.type)||/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(f.name)).slice(0,500);if(!a.length){onSongs(Songs.list.length?Songs.list:[],'مفيش أغاني في اللي اخترته');return}for(const u of Songs.urls)URL.revokeObjectURL(u);Songs.urls=a.map(f=>URL.createObjectURL(f));Songs.i=-1;onSongs(a.map(f=>f.name.replace(/\.[^.]+$/,'')))}
+let songBox=null;
+function drawSongs(){const on=playing();$('plyB').hidden=!sv.radio;$('plyB').replaceChildren(icon(on?'pause':'play'));$('nxtB').hidden=!sv.radio;if(!songBox||!Songs.open)return;
+  const seg=el('div',{className:'seg'},...[...STN,'أغانيّ'].map((t,k)=>el('button',{textContent:t,className:sv.radio==k?'on':'',onclick(){sv.radio=k;Songs.hold=false;save();syncSongs();drawSongs();if(k==MINE&&!Songs.list.length)toast('اختار أغانيك من تحت الأول')}})));
+  const n=Songs.list.length,mine=sv.radio==MINE,nm=mine?(n?Songs.list[Math.max(0,Songs.i)]:'لسه ما اخترتش أغاني'):sv.radio?STN[sv.radio]:'الراديو مقفول',b=(k,l,f,c='',d=false)=>{const e=el('button',{ariaLabel:l,className:c,disabled:d,onclick:f});e.append(icon(k));return e};
+  songBox.replaceChildren(el('div',{className:'now'},el('b',{textContent:nm}),el('span',{textContent:!sv.radio?'دوس تشغيل':on?'شغال دلوقتي':Songs.cold?'واقف من الأول':'متوقف مؤقتا'})),
+    el('div',{className:'plr'},b('prev','اللي قبلها',()=>radioSkip(-1)),b(on?'pause':'play',on?'وقّف مؤقتا':'شغّل',()=>radioPlay(),'big'),b('stop','إيقاف',radioStop,'',!sv.radio),b('next','اللي بعدها',()=>radioSkip(1)),b('shuf','عشوائي',()=>{sv.shuf=sv.shuf?0:1;save();drawSongs()},sv.shuf?'on':'',n<3)),
+    seg,el('h3',{textContent:'صوت الراديو'}),el('input',{type:'range',min:0,max:1,step:.05,value:sv.mus,ariaLabel:'صوت الراديو',oninput(){sv.mus=+this.value;vol();songVol();save()}}),
+    el('h3',{textContent:n?`أغانيك (${num(n)})`:'شغّل أغانيك من الموبايل'}),el('div',{className:'grid2'},el('button',{className:'mi',textContent:'اختار فولدر أغاني',onclick:()=>pickSongs(true)}),el('button',{className:'mi',textContent:'اختار ملفات MP3',onclick:()=>pickSongs(false)})),
+    ...(n?[el('div',{className:'songs'},...Songs.list.map((t,k)=>el('button',{className:'mi'+(k==Songs.i&&mine?' on':''),onclick(){if(k==Songs.i&&mine)radioPlay();else{sv.radio=MINE;save();playSong(k)}}},t,el('span',{textContent:k==Songs.i&&mine?(on?'شغالة':'واقفة'):''}))))]:[el('p',{textContent:'اختار الفولدر مرة واحدة، واللعبة هتفتكره. الأغاني بتفضل على موبايلك ومابتترفعش في أي حتة.'})]))}
+function radioSheet(back){const wasOpen=!$('sheet').hidden;Songs.open=true;songBox=el('div');const done=()=>{Songs.open=false;songBox=null;back()};sheet('الراديو',[songBox],[['تمام',done]]);if(!wasOpen)paused=true;drawSongs()}
+$('plyB').onclick=()=>{radioPlay();toast(playing()?'الراديو اشتغل':'الراديو وقف',1.4)};

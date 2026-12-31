@@ -1,0 +1,86 @@
+'use strict';
+/* الشارع: عربيات بتمشي في حارات، بتحترم الإشارة والمسافة، وناس بتعدّي */
+const LANE=[2.2,5],J0=9,STOP=P-14; // lane centres, junction radius, stop line measured from the previous junction
+const TAIL=[2.13,2.13,1.76,2.26,2.13,2.09,2.48,2.48,1.34,2.06,4.79,1.85,5.1,2.13,2.26,1.85,2.38,2.43,2.55,2.07,2.35,1.76,2.06,2.7],FRNT=[2,2,1.58,2.12,2,2.01,2.38,2.38,1.1,1.95,4.82,1.66,4.9,2,2.12,1.66,2.4,2.44,2.62,2.86,2.34,1.58,1.95,2.5]; // where the lamps really are, back and front
+const HL2=[2.23,2.23,1.9,2.34,2.23,2.27,2.6,2.6,1.32,2.23,4.98,2,5.1,2.23,2.34,2,2.46,2.54,2.8,2.95,2.5,1.9,2.23,2.7],HW2=HL2.map(l=>l>4?1.2:l<1.5?.7:.9); // half length and width per model
+const edge=(i,j,d)=>d==0?(hasV(i,j)?[i,j+1]:null):d==1?(hasH(i,j)?[i+1,j]:null):d==2?(hasV(i,j-1)?[i,j-1]:null):hasH(i-1,j)?[i-1,j]:null;
+const DX=[0,1,0,-1],DZ=[1,0,-1,0];
+const NODES=[],SEGS=[],SIG=new Set();for(let i=0;i<=NX;i++)for(let j=0;j<=NZ;j++){const e=[0,1,2,3].filter(d=>edge(i,j,d));if(e.length)NODES.push([i,j]);if(e.length>2)SIG.add(i*20+j);for(const d of e)SEGS.push([i,j,d])}
+// 26 s cycle: north-south green, then east-west; neighbours are offset so streets flow in waves
+const CYC=26,phase=(i,j)=>(T+((i*7+j*11)%4)*6.5)%CYC;
+function light(i,j,d){if(!SIG.has(i*20+j))return'g';const t=phase(i,j)-(d%2?13:0);return t>=0&&t<10.5?'g':t>=0&&t<12.5?'y':'r'}
+const HONK=[];
+function mkCar(i,j,d,u,m,mx,ln=1){const c={i,j,d,u,lane:ln,off:LANE[ln],m,mx,v:mx*.7,a:0,turn:null,nd:0,wait:0,n:edge(i,j,d),x:0,z:0,h:Math.atan2(DX[d],DZ[d]),mood:rnd(.85,1.2),blink:0,pt:0};nextDir(c);seat(c);return c}
+function nextDir(c){const o=[];for(let k=0;k<4;k++)if(k!=(c.d+2)%4&&edge(c.n[0],c.n[1],k)){const r=(c.d+3)%4==k,l=(c.d+1)%4==k;o.push(k);if(k==c.d)o.push(k,k);if(r&&c.lane)o.push(k);if(l&&!c.lane)o.push(k)}c.nd=o.length?pick(o):(c.d+2)%4;const t=(c.nd-c.d+4)%4;c.blink=t==3?1:t==1?-1:0}
+const seat=c=>{c.x=c.i*P+DX[c.d]*c.u-DZ[c.d]*c.off;c.z=c.j*P+DZ[c.d]*c.u+DX[c.d]*c.off};
+function startTurn(c){const[ni,nj]=c.n,X=ni*P,Z=nj*P,d=c.d,e=c.nd,of=LANE[c.lane],p0=[X-DX[d]*J0-DZ[d]*c.off,Z-DZ[d]*J0+DX[d]*c.off],p2=[X+DX[e]*J0-DZ[e]*of,Z+DZ[e]*J0+DX[e]*of],p1=e%2==d%2?[(p0[0]+p2[0])/2,(p0[1]+p2[1])/2]:d%2?[p2[0],p0[1]]:[p0[0],p2[1]];
+  c.turn={p0,p1,p2,t:0,len:e%2==d%2?Math.hypot(p2[0]-p0[0],p2[1]-p0[1]):(Math.hypot(p1[0]-p0[0],p1[1]-p0[1])+Math.hypot(p2[0]-p1[0],p2[1]-p1[1]))*.82}}
+const traffic=[];
+// keeps the streets around the player busy by moving far cars to nearby streets that are out of sight
+function respawn(c,first){const vx=tgt[0]-cam[0],vz=tgt[2]-cam[2],vl=Math.hypot(vx,vz)||1;for(let q=0;q<30;q++){const[i,j,d]=pick(SEGS);if(CLK.size&&!edge(i,j,d))continue;const u=rnd(J0+4,STOP-4),x=i*P+DX[d]*u,z=j*P+DZ[d]*u,dx=x-cam[0],dz=z-cam[2],D=Math.hypot(dx,dz);if(D>(first?205:215)||D<(first?18:95))continue;if(!first&&D<175&&(dx*vx+dz*vz)/(D*vl)>.35)continue;
+    const n=mkCar(i,j,d,u,c.m,c.mx,Math.random()*2|0);if(traffic.some(o=>o!==c&&Math.abs(o.x-n.x)<10&&Math.abs(o.z-n.z)<10))continue;Object.assign(c,n);return true}return false}
+let seenAt=[1e9,0];
+const CITYMIX=HRG?[0,9,16,17,6,1,20,9,11,17,10,14,21,9,16,13,6,18,16,5]:DLT?[8,9,6,1,17,3,8,11,23,2,9,12,8,14,6,22,3,17,18,8,10,1]:SIW?[8,17,16,23,1,8,17,9,23,16,1,8,2,23,17,16]:PTS?[9,0,6,3,1,17,9,11,16,8,2,13,5,17,21,0,9,14,6,10,22,20,3,9]:FYM?[8,17,9,6,8,1,17,23,3,11,8,7,17,0,6,9,12,17,8,22,16,7,18]:SHM?[0,9,16,20,6,1,16,9,11,17,10,14,21,9,20,13,6,18,16,5]:LXR?[9,0,23,6,1,17,3,8,11,6,2,23,14,13,21,9,10,5,15,23,7,4,17,9]:ALX?[0,9,6,1,16,3,9,11,13,6,2,17,8,14,21,9,20,5,10,15,7,4,12,9]:[9,0,6,1,9,3,8,6,13,2,17,9,16,21,7,11,22,14,10,20,9,5,15,6,4,12,1,18,9,0,17,19];
+function fillTraffic(n){if(Math.hypot(cam[0]-seenAt[0],cam[2]-seenAt[1])>75)for(let k=traffic.length;k--;)if(!traffic[k].run)traffic.splice(k,1);seenAt=[cam[0],cam[2]]; // after a jump across the city, start with full streets
+  while(traffic.length>n+8){const k=traffic.findIndex(c=>!c.run);if(k<0)break;traffic.splice(k,1)}for(let g=0;traffic.length<n&&g<400;g++){const q=traffic.length,m=CITYMIX[q%CITYMIX.length],c={m,mx:m==23?rnd(4.5,6):m==10?rnd(7.5,9.5):m==8?rnd(7,9):rnd(9.5,14)};if(respawn(c,true))traffic.push(c)}}
+let grid=new Map();const gk=(x,z)=>(x/20|0)*1000+(z/20|0);
+function around(x,z,f){const a=x/20|0,b=z/20|0;for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++){const g=grid.get(i*1000+j);if(g)for(const o of g)f(o)}}
+function stepTraffic(dt){grid.clear();for(const c of traffic){const k=gk(c.x,c.z),g=grid.get(k);g?g.push(c):grid.set(k,[c])}
+  const pcar=(mode=='play'||mode=='walk')&&!jet;
+  for(const c of traffic){
+    if(c.halt){c.v=Math.max(0,c.v-8*dt);c.a=c.v>.2?-3:0;if(!c.turn&&c.v>0){c.off+=clamp(LANE[1]+1-c.off,-dt*1.2,dt*1.2);c.u=Math.min(P-J0-1,c.u+c.v*dt);seat(c)}continue}
+    if(!c.run&&Math.hypot(c.x-cam[0],c.z-cam[2])>225&&respawn(c))continue;
+    const hx=Math.sin(c.h),hz=Math.cos(c.h),len=HL2[c.m],chase=c.flee||c.run&&ms&&ms.d.k=='chase';let gap=99,lv=99,lead=null;
+    const see=(o,l,w,ov)=>{const ex=o.x-c.x,ez=o.z-c.z,f=ex*hx+ez*hz;if(f<=0||f>34)return;const s=Math.abs(ex*hz-ez*hx);if(s>w+HW2[c.m]+.25)return;const g=f-len-l;if(g<gap){gap=g;lv=ov;lead=o}};
+    if(!chase&&!(c.pt>0)){around(c.x,c.z,o=>{if(o===c)return;const co=Math.cos(o.h-c.h);if(co<-.5&&!c.turn&&!o.turn)return;if(c.turn&&o.turn&&co<-.5)return;see(o,Math.abs(co)>.7?HL2[o.m]:HW2[o.m]+.4,Math.abs(co)>.7?HW2[o.m]:HL2[o.m]*.8,Math.max(0,o.v*co))});
+      for(const w of crossers)see(w,.8,.5,0)}
+    if(pcar&&!c.run){const co=Math.cos(pl.h-c.h);see(pl,Math.abs(co)>.7?2.2:1.2,Math.abs(co)>.7?.95:2,Math.max(0,pl.v*co))}if(cop&&!c.run)see(cop,2.3,1,cop.v);if(foot&&mode=='walk')see(foot,.9,.5,0);
+    let v0=c.turn?(c.nd%2==c.d%2?c.mx:(c.nd-c.d+4)%4==3?5.4:7.4):c.mx;if(chase)v0=c.turn?Math.max(v0,9):c.mx;
+    if(!c.turn&&c.nd%2!=c.d%2&&c.u>P-24&&!chase)v0=Math.min(v0,8);
+    if(c.stopT>0){c.stopT-=dt;v0=.3}
+    if(!c.turn&&!chase){let L=c.igR?'g':light(c.n[0],c.n[1],c.d);if(brShut(c))L='r';const r=STOP-c.u-len+2.2;if(L=='g'&&c.blink<0&&r<9&&r>-1.2&&phase(c.n[0],c.n[1])-(c.d%2?13:0)<9){const nx=c.n[0]*P,nz=c.n[1]*P;for(const o of traffic)if(o.d%2==c.d%2&&o.d!=c.d&&o.v>1&&o.blink>=0){const f=(nx-o.x)*DX[o.d]+(nz-o.z)*DZ[o.d];if(f>-12&&f<30&&Math.abs((o.x-nx)*DZ[o.d]-(o.z-nz)*DX[o.d])<9){L='r';break}}} // give way before turning left
+      if(L=='g'&&r<12&&r>-1.2&&!c.run){const e=c.nd,ex=c.n[0]*P+DX[e]*(J0+5)-DZ[e]*LANE[c.lane],ez=c.n[1]*P+DZ[e]*(J0+5)+DX[e]*LANE[c.lane];around(ex,ez,o=>{if(o!==c&&o.v<1.2&&Math.abs(o.x-ex)<4.5&&Math.abs(o.z-ez)<4.5&&Math.cos(o.h-Math.atan2(DX[e],DZ[e]))>.5)L='r'})} // keep the junction clear
+      if(r>-1.2&&(L=='r'||L=='y'&&r>c.v*c.v/7)&&r<gap){gap=Math.max(.05,r);lv=0;lead=null}}
+    // the tram has the right of way where its line crosses the street
+    if(ALX&&!c.turn&&!chase&&c.d%2==0&&c.i>3&&c.i<8&&Math.abs(train.x-c.i*P)<30){const q=(TRZ-c.z)*DZ[c.d]-3-len;if(q>-1.5&&q<30&&q<gap){gap=Math.max(.05,q);lv=0;lead=null}}
+    // intelligent-driver model: smooth braking and a gap that grows with speed
+    const A=c.m==10||c.m==12?1.5:2.6,B=3.6,s0=1.5*c.mood,dv=c.v-Math.min(lv,60),sS=(v0=Math.max(v0,.3),s0)+Math.max(0,c.v*.95*c.mood+c.v*dv/(2*Math.sqrt(A*B)));
+    let a=A*(1-(c.v/v0)**4-(gap<90?(sS/Math.max(gap,.12))**2:0));a=clamp(a,-9,A);c.a+=(a-c.a)*Math.min(1,dt*9);c.v=Math.max(0,c.v+a*dt);if(gap<.3&&lv<.5)c.v=0;
+    if(c.v<.4&&lead){c.wait+=dt;if(c.wait>(c.turn?3.5:9)&&lead!==pl&&!crossers.includes(lead)){c.pt=1.8;c.wait=0}if(lead===pl&&c.wait>1.6){c.wait=-rnd(2,5);HONK.push(c)}}else if(c.v>1)c.wait=0;
+    if(c.pt>0)c.pt-=dt;
+    const s=c.v*dt;
+    if(c.turn){const t=c.turn;t.t+=s/t.len;const k=Math.min(1,t.t),q=1-k;c.x=q*q*t.p0[0]+2*q*k*t.p1[0]+k*k*t.p2[0];c.z=q*q*t.p0[1]+2*q*k*t.p1[1]+k*k*t.p2[1];const tx=q*(t.p1[0]-t.p0[0])+k*(t.p2[0]-t.p1[0]),tz=q*(t.p1[1]-t.p0[1])+k*(t.p2[1]-t.p1[1]);if(Math.hypot(tx,tz)>.01)c.h=Math.atan2(tx,tz);
+      if(t.t>=1){[c.i,c.j]=c.n;c.d=c.nd;c.n=edge(c.i,c.j,c.d);c.u=J0;c.off=LANE[c.lane];c.turn=null;c.h=Math.atan2(DX[c.d],DZ[c.d]);nextDir(c)}}
+    else{c.u+=s;// change lane around a slow car
+      if(!c.run&&lead&&lead!==pl&&lv<c.mx*.55&&gap<13&&c.v>1.5&&c.u<P-30&&!c.lc){const nl=1-c.lane,ox=(LANE[nl]-c.off),tx=c.x-DZ[c.d]*ox,tz=c.z+DX[c.d]*ox;let free=true;around(tx,tz,o=>{if(o!==c){const ex=o.x-tx,ez=o.z-tz;if(Math.abs(ex*hz-ez*hx)<1.9&&Math.abs(ex*hx+ez*hz)<9+HL2[o.m])free=false}});if(free){c.lane=nl;c.lc=3;nextDir(c)}}
+      if(c.lc>0)c.lc=Math.max(0,c.lc-dt);const o=LANE[c.lane]-c.off,mv=clamp(o,-dt*1.5,dt*1.5)*Math.min(1,c.v/3);c.off+=mv;seat(c);const base=Math.atan2(DX[c.d],DZ[c.d]);c.h=base-(c.v>.5?clamp(mv/Math.max(s,.02),-.16,.16):0);if(c.u>=P-J0){c.off=clamp(c.off,LANE[0],LANE[1]);startTurn(c)}}}
+  for(const c of traffic)feelCar(c,dt);stepCrossers(dt);for(const c of HONK.splice(0)){const d=dist(c,pl);if(d<60)softHorn(clamp(.05*(1-d/60),.004,.05),c.m)}}
+/* people crossing on the zebra while the cars have a red light */
+const crossers=[];
+function stepCrossers(dt){for(let k=crossers.length;k--;){const w=crossers[k];w.t+=dt*w.v;const s=-9.4+w.t;if(s>9.4){crossers.splice(k,1);continue}const o=w.f?s:-s;w.x=w.X+(w.ax?0:o);w.z=w.Z+(w.ax?o:0);w.h=w.ax?(w.f?0:3.1416):(w.f?1.5708:-1.5708);
+    if(w.j>0)w.j-=dt;else if(mode=='play'&&!paused&&!jet&&Math.abs(pl.v)>4&&Math.hypot(w.x-pl.x,w.z-pl.z)<3.6){w.j=.8;w.v=2.9;say(pick(['دي منطقة عبور يا أسطى!','حاسب على الناس!','مش شايف المشاة؟']))}}
+  if(crossers.length<18&&Math.random()<dt*11){const ns=NODES.filter(([i,j])=>SIG.has(i*20+j)&&Math.hypot(i*P-cam[0],j*P-cam[2])<125);if(!ns.length)return;const[i,j]=pick(ns);const d=rnd(4)|0,e=(d+2)%4;if(!edge(i,j,e)||light(i,j,d)!='r')return;const t=phase(i,j)-(d%2?13:0),left=t<0?-t:CYC-t;if(left<10.6)return;
+    const n=1+(rnd(3)|0);for(let q=0;q<n;q++)crossers.push({X:i*P-DX[d]*(10+q*.8),Z:j*P-DZ[d]*(10+q*.8),ax:d%2,f:Math.random()<.5,t:-q*.5,v:rnd(1.5,1.72),m:folkOf(),j:0,x:-99,z:-99,h:0})}}
+/* cars parked along the kerb */
+const parked=[];{for(const[i,j,d]of SEGS){const br=d%2?!land(d==1?i:i-1,j)&&!land(d==1?i:i-1,j-1):false;if(br)continue;const sx=-DZ[d],sz=DX[d],cx=i*P+DX[d]*32+sx*20,cz=j*P+DZ[d]*32+sz*20;if(!land(cx/P|0,cz/P|0)||cx<0||cz<0)continue;const st=STATIONS.some(s=>s.c==(cx/P|0)&&s.r==(cz/P|0));if(st)continue;
+    for(let u=18;u<P-19;u+=5.6)if(sr()<.34)parked.push({x:i*P+DX[d]*u+sx*7.05,z:j*P+DZ[d]*u+sz*7.05,h:Math.atan2(DX[d],DZ[d])+sr(-.03,.03),m:[0,1,2,3,4,5,11,13,14,15,16,9,17,20,21,22][sr(0,16)|0],ax:d%2})}
+  // microbuses wait at the stands instead of private cars
+  for(const st of STANDS){for(let k=parked.length;k--;)if(Math.hypot(parked[k].x-st.x,parked[k].z-st.z)<21)parked.splice(k,1);for(const e of[-16,16])parked.push({x:st.x+e,z:st.z-3,h:-1.5708,m:6+(e>0),ax:1})}
+  for(const p of parked){const l=HL2[p.m],w=.86;solid.push(p.ax?[p.x-l,p.z-w,p.x+l,p.z+w]:[p.x-w,p.z-l,p.x+w,p.z+l])}}
+// pushes the player out of a car's rectangle; returns the contact normal
+function hitCar(c,p,r){const s=Math.sin(c.h),k=Math.cos(c.h),ex=p.x-c.x,ez=p.z-c.z,f=ex*s+ez*k,q=ex*k-ez*s,L=HL2[c.m],W=HW2[c.m];if(Math.abs(f)>L+r||Math.abs(q)>W+r)return null;let nf=f-clamp(f,-L,L),nq=q-clamp(q,-W,W),d=Math.hypot(nf,nq);if(d>=r)return null;if(d<1e-4){if(L-Math.abs(f)<W-Math.abs(q)){nf=Math.sign(f)||1;nq=0;d=-(L-Math.abs(f))}else{nq=Math.sign(q)||1;nf=0;d=-(W-Math.abs(q))}}else{nf/=d;nq/=d}
+  const m=r-d,nx=nf*s+nq*k,nz=nf*k-nq*s;p.x+=nx*m;p.z+=nz*m;return[nx,nz]}
+/* ---------- drawing ---------- */
+const poleM=upload(new Mesh().cone(0,.1,0,.12,.08,5,8,0x33383e).box(0,4.9,0,.1,.1,.1,0x33383e).limb([0,4.95,0],[2.6,5.25,0],.06,.05,0x33383e).box(2.6,4.35,0,.44,1.25,.36,0x15181c).box(2.6,5.64,0,.78,.56,.2,0x0e1013).box(0,2.5,0,.36,1.05,.3,0x15181c)),
+  bulb=c=>upload(new Mesh().box(2.6,0,-.2,.27,.27,.04,c,3)),bulbs={r:bulb(0xff3a24),y:bulb(0xffbe2a),g:bulb(0x35e06a)},BY={r:5.18,y:4.82,g:4.46},
+  lampM=(c,w)=>upload(new Mesh().box(-w,0,0,.24,.13,.05,c,3).box(w,0,0,.24,.13,.05,c,3)),brakeM=lampM(0xff2410,.55),blinkM=upload(new Mesh().box(0,0,0,.1,.08,.06,0xffa020,3)),
+  glowM=(()=>{const m=new Mesh();for(let i=0;i<18;i++){const a=.55+i*.15,z=.9+i*.82,y=i*.0006;m.quad([-a,y,z],[a,y,z],[a*.75,y,.2],[-a*.75,y,.2],0xffe9bd,3)}return upload(m)})();
+function drawStreet(vis,nt){for(const[i,j]of NODES){if(!SIG.has(i*20+j)||Math.hypot(i*P-cam[0],j*P-cam[2])>150)continue;for(let d=0;d<4;d++){if(!edge(i,j,(d+2)%4))continue;const x=i*P+DX[d]*9.4-DZ[d]*9.3,z=j*P+DZ[d]*9.4+DX[d]*9.3;if(!vis({x,z}))continue;const h=Math.atan2(DX[d],DZ[d]),L=light(i,j,d);put(poleM,x,0,z,h);put(bulbs[L],x,BY[L],z,h);put(bulbs[L],x-2.6*Math.cos(h),BY[L]-2.02,z+2.6*Math.sin(h),h);
+      if(Math.hypot(x-cam[0],z-cam[2])<62&&LV!='low'){const t=phase(i,j)-(d%2?13:0),left=Math.ceil(L=='g'?10.5-t:L=='y'?12.5-t:t<0?-t:CYC-t),ds=String(Math.max(0,left)).padStart(2,'0');[...ds].forEach((c,k)=>{const o=2.6+(k-.5)*-.32;put((L=='g'?digG:digR)[+c],x+Math.cos(h)*o-Math.sin(h)*.16,5.72,z-Math.sin(h)*o-Math.cos(h)*.16,h,13)})}}}
+  for(const w of crossers)if(vis(w)&&w.x>-90)drawFolk(w.m,w.x,.02+(w.j>0?Math.sin(w.j/.8*3.14)*.5:0),w.z,w.h,w.t*4.3,1)}
+function drawTrafficCar(c){putStreet(traffM[c.m],c,c.y||0);if(c.m==23)drawHorse(c.x,c.z,c.h,c.v,clamp(c.v/2,0,1))}
+function drawParked(vis){const R=farK*.22;for(const c of parked)if(Math.hypot(c.x-cam[0],c.z-cam[2])<R&&vis(c)){const m=traffM[c.m];if(m.car||m.rig)m.sp=0;put(m,c.x,0,c.z,c.h);m.sp=undefined}}
+function carLights(c){const Y=c.y||0,D=Math.hypot(c.x-cam[0],c.z-cam[2]);if(D>110||c.m==23)return;const s=Math.sin(c.h),k=Math.cos(c.h),L=HL2[c.m],y=Y+(c.m==10||c.m==12?.85:c.m==8?.55:.62);
+  if(c.a<-.7||c.v<.3)put(brakeM,c.x-s*(TAIL[c.m]+.012),y,c.z-k*(TAIL[c.m]+.012),c.h,c.m==8?.7:c.m>9&&c.m!=11&&c.m<13?1.5:1);
+  if((c.blink&&(c.turn||c.u>P-34)||c.lc>1.6)&&T%.8<.42){const b=c.lc>1.6?(c.lane?1:-1):c.blink;for(const e of[-1,1]){const f=e<0?.02-TAIL[c.m]:FRNT[c.m]-.02,q=-b*(c.m==10?1.1:c.m==8?.45:.62);put(blinkM,c.x+s*f+k*q,y-.02,c.z+k*f-s*q,c.h)}}}
+function drawGlow(c,nt){if(nt<.35)return;const D=Math.hypot(c.x-cam[0],c.z-cam[2]);if(D<95)put(glowM,c.x+Math.sin(c.h)*HL2[c.m],(c.y||0)+.06,c.z+Math.cos(c.h)*HL2[c.m],c.h,1,(nt-.3)*.032)}

@@ -1,0 +1,43 @@
+'use strict';
+/* الطريق الدائري: طريق علوي حوالين القاهرة، بيعدّي النيل مرتين، وله مطالع من شوارع المدينة */
+const RD=84,RC=64,RY=6,RH=11; // distance from the city, corner radius, deck height, half width
+const RG=(()=>{const x0=-RD,x1=WX+RD,z0=-RD,z1=WZ+RD,a=x1-x0-2*RC,b=z1-z0-2*RC,q=RC*Math.PI/2,S=[];let s=0;
+  const st=(x,z,h,l)=>{S.push({k:0,x,z,h,l,s});s+=l},ar=(x,z,h)=>{S.push({k:1,x,z,h,l:q,s});s+=q},H=Math.PI/2;
+  st(x0,z0+RC,0,b);ar(x0+RC,z1-RC,0);st(x0+RC,z1,H,a);ar(x1-RC,z1-RC,H);st(x1,z1-RC,2*H,b);ar(x1-RC,z0+RC,2*H);st(x1-RC,z0,3*H,a);ar(x0+RC,z0+RC,3*H);return{S,L:s}})();
+const rwrap=s=>((s%RG.L)+RG.L)%RG.L,rds=(a,b)=>{let d=rwrap(a-b);return d>RG.L/2?d-RG.L:d};
+// a point on the ring: s along it (counter-clockwise on the map), o across it (outwards positive)
+function ringAt(s,o=0){s=rwrap(s);const g=RG.S.find(g=>s<g.s+g.l)||RG.S[7],t=s-g.s;if(!g.k)return{x:g.x+Math.sin(g.h)*t-Math.cos(g.h)*o,z:g.z+Math.cos(g.h)*t+Math.sin(g.h)*o,h:g.h};const h=g.h+t/RC;return{x:g.x-Math.cos(h)*(RC+o),z:g.z+Math.sin(h)*(RC+o),h}}
+function ringNear(x,z){let b={o:1e9};for(const g of RG.S){if(!g.k){const dx=x-g.x,dz=z-g.z,t=dx*Math.sin(g.h)+dz*Math.cos(g.h),o=-dx*Math.cos(g.h)+dz*Math.sin(g.h);if(t>=-.01&&t<=g.l+.01&&Math.abs(o)<Math.abs(b.o))b={s:g.s+t,o,h:g.h}}
+    else{const dx=x-g.x,dz=z-g.z,r=Math.hypot(dx,dz);let a=Math.atan2(dz,-dx)-g.h;a=((a%6.2832)+6.2832)%6.2832;if(a<=1.5709&&Math.abs(r-RC)<Math.abs(b.o))b={s:g.s+a*RC,o:r-RC,h:g.h+a}}}return b}
+// ramps leave the outer streets: ax is the axis they run along, c the street they continue
+const RAMPS=(CITY?[]:[['x',2,-1],['x',6,-1],['x',3,1],['x',8,1],['z',1,-1],['z',7,-1],['z',1,1],['z',9,1]]).map(([ax,i,d])=>{const c=i*P,e=d<0?0:ax=='x'?WX:WZ,q=(t,l=0)=>ax=='x'?{x:e+d*t,z:c+l}:{x:c+l,z:e+d*t},m=q(RD-RH+1);return{ax,c,d,e,q,s:ringNear(m.x,m.z).s,h:ax=='x'?(d>0?1.5708:-1.5708):d>0?0:Math.PI}});
+RAMPS.forEach((r,i)=>r.n=['المهندسين','الهرم','مدينة نصر','التجمع','إمبابة','شبرا','دهشور','المعادي'][i]);
+const R0=14,R1=RD-RH; // the ramp climbs between these distances from the outer street
+const outCity=(x,z)=>x<-13.5||z<-13.5||x>WX+13.5||z>WZ+13.5;
+const rampT=(r,x,z)=>[(r.ax=='x'?x-r.e:z-r.e)*r.d,(r.ax=='x'?z:x)-r.c];
+// ramps widen where they meet the ring, so turning in and out is easy
+const rampW=t=>5.4+clamp((t-R1+16)/14,0,1)*11;
+function heightAt(x,z){if(!outCity(x,z))return 0;for(const r of RAMPS){const[t,l]=rampT(r,x,z);if(Math.abs(l)<rampW(t)+.6&&t>0&&t<R1){const k=clamp((t-R0)/(R1-R0),0,1);return RY*(k*.45+k*k*(3-2*k)*.55)}}return RY}
+// keeps a point inside: the city, a ramp or one carriageway of the ring; returns the wall normal when it had to move
+function bounds(p,r){const C=[[clamp(p.x,-13+r,WX+13-r),clamp(p.z,-13+r,WZ+13-r)]];if(C[0][0]==p.x&&C[0][1]==p.z)return 0;
+  for(const q of RAMPS){const[t,l]=rampT(q,p.x,p.z);if(t<-20||t>RD+20||Math.abs(l)>40)continue;const n=q.q(clamp(t,0,R1+3),clamp(l,-rampW(t)+.4+r,rampW(t)-.4-r));if(Math.hypot(n.x-p.x,n.z-p.z)<1e-6)return 0;C.push([n.x,n.z])}
+  const n=ringNear(p.x,p.z);if(n.s!==undefined){let o=clamp(n.o,-RH+.6+r,RH-.6-r);const gap=RAMPS.some(q=>Math.abs(rds(q.s,n.s))<19);if(!gap&&Math.abs(o)<.45+r)o=(o<0?-1:1)*(.45+r);if(Math.abs(o-n.o)<1e-6)return 0;const a=ringAt(n.s,o);C.push([a.x,a.z])}
+  let b=null,bd=1e9;for(const c of C){const d=Math.hypot(c[0]-p.x,c[1]-p.z);if(d<bd){bd=d;b=c}}const nx=(b[0]-p.x)/bd,nz=(b[1]-p.z)/bd;p.x=b[0];p.z=b[1];return[nx,nz]}
+const nearRamp=(x,z)=>RAMPS.reduce((b,r)=>{const q=r.q(0),d=Math.hypot(q.x-x,q.z-z);return d<b[1]?[r,d]:b},[null,1e9])[0];
+const alongRing=(a,b)=>{const d=rds(b,a),o=d>0?5.6:-5.6,n=Math.max(1,Math.ceil(Math.abs(d)/45)),r=[];for(let i=1;i<=n;i++){const p=ringAt(a+d*i/n,o);r.push([p.x,p.z])}return r};
+// route that also knows the ring road
+function routeTo(x,z){const po=outCity(pl.x,pl.z),to=outCity(x,z);if(CITY||!po&&!to)return pathTo(x,z);
+  if(po){const n=ringNear(pl.x,pl.z),onR=Math.abs(n.o)<RH+1;if(to){const t=ringNear(x,z);if(onR)return[...alongRing(n.s,t.s).slice(0,-1),[x,z]];const q=nearRamp(pl.x,pl.z),m=q.q(R1+4);return[[m.x,m.z],...alongRing(q.s,t.s).slice(0,-1),[x,z]]}
+    const on=RAMPS.find(r=>{const[t,l]=rampT(r,pl.x,pl.z);return t>8&&t<R1-1&&Math.abs(l)<rampW(t)+1});if(on){const f=on.q(4),g=on.q(-20);return[[f.x,f.z],...pathTo(x,z,{x:f.x,z:f.z})]} // already on the way down
+    const e=RAMPS.reduce((b,r)=>{const q=r.q(0),d=Math.abs(rds(r.s,n.s))+Math.hypot(q.x-x,q.z-z)*1.4;return d<b[1]?[r,d]:b},[null,1e9])[0],m=e.q(R1),f=e.q(0),g=e.q(-20);return[...(onR&&Math.abs(rds(e.s,n.s))>14?alongRing(n.s,e.s):[]),[m.x,m.z],[f.x,f.z],[g.x,g.z]]}
+  const r=nearRamp(pl.x,pl.z),f=r.q(0),m=r.q(R1+4),t=ringNear(x,z);return[...pathTo(f.x,f.z),[m.x,m.z],...alongRing(r.s,t.s).slice(0,-1),[x,z]]}
+const ringCars=Array.from({length:CITY?0:34},(_,i)=>({s:-1,d:i%2?1:-1,o:0,l:0,v:20,mx:i%7==3?rnd(15,18):rnd(20,29),m:[0,13,1,6,9,12,14,16,5,10,2,15,7,3][i%14],x:0,z:0,h:0,a:0,lc:0,blink:0,u:0}));
+const RL=[2.7,5.7,8.7];
+function stepRing(dt){if(CITY)return;const n=ringNear(cam[0],cam[2]);if(Math.abs(n.o)>190||mode!='play'&&mode!='garage'){for(const c of ringCars)c.s=-1;return}
+  const me=mode=='play'&&outCity(pl.x,pl.z)?ringNear(pl.x,pl.z):null;
+  for(const c of ringCars){if(c.s<0||Math.abs(rds(c.s,n.s))>330){for(let q=0;q<8;q++){const s=rwrap(n.s+(c.s<0?rnd(-320,320):(Math.random()<.5?-1:1)*rnd(250,325))),l=rnd(3)|0;if(!ringCars.some(o=>o!==c&&o.s>=0&&o.d==c.d&&o.l==l&&Math.abs(rds(o.s,s))<16)&&!(me&&Math.abs(rds(s,me.s))<24)){c.s=s;c.l=l;c.o=RL[l];c.v=c.mx;break}}if(c.s<0)continue}
+    let gap=99,lv=99;for(const o of ringCars)if(o!==c&&o.s>=0&&o.d==c.d&&Math.abs(o.o-c.o)<1.9){const g=rds(o.s,c.s)*c.d-HL2[o.m]-HL2[c.m];if(g>-2&&g<gap){gap=g;lv=o.v}}
+    if(me&&Math.abs(me.o*c.d-c.o)<1.9){const g=rds(me.s,c.s)*c.d-2.2-HL2[c.m];if(g>-1&&g<gap){gap=g;lv=Math.max(0,pl.v)}}
+    if(gap<24&&lv<c.mx-2&&c.lc<=0){for(const l of[c.l-1,c.l+1])if(l>=0&&l<3&&!ringCars.some(o=>o!==c&&o.s>=0&&o.d==c.d&&Math.abs(o.o-RL[l])<1.9&&Math.abs(rds(o.s,c.s))<15)&&!(me&&Math.abs(me.o*c.d-RL[l])<2&&Math.abs(rds(me.s,c.s))<15)){c.blink=l>c.l?1:-1;c.l=l;c.lc=3.4;break}}
+    c.lc-=dt;const dv=c.v-Math.min(lv,60),ss=2+Math.max(0,c.v*.9+c.v*dv/6),a=clamp(2.4*(1-(c.v/c.mx)**4-(gap<90?(ss/Math.max(gap,.3))**2:0)),-9,2.4);c.a+=(a-c.a)*Math.min(1,dt*8);c.v=Math.max(0,c.v+a*dt);const mv=clamp(RL[c.l]-c.o,-1.7*dt,1.7*dt);c.o+=mv;c.s=rwrap(c.s+c.d*c.v*dt);
+    const p=ringAt(c.s,c.o*c.d);c.x=p.x;c.z=p.z;c.h=p.h+(c.d<0?Math.PI:0)-clamp(mv/Math.max(.02,c.v*dt),-.1,.1)}}

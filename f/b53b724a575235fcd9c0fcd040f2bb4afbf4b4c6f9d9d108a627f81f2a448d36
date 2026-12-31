@@ -1,0 +1,45 @@
+'use strict';
+/* الصحراوي والموتوسيكل واللجنة */
+let hw=null;
+const LANES=[5,9.8,14.8];
+function startHighway(bike,trip=0,to=0){resetCity();mode='hw';paused=false;show('hud');hw={bike,x:9.8,z:0,v:18,yaw:0,lat:0,cars:[],on:[],near:0,combo:0,ct:0,score:0,t:bike?0:trip?9e9:55,trip,to,gate:trip||900,gi:1,wh:0,wa:0,sp:0,over:0,up:0};
+  for(let i=0;i<8;i++)hw.on.push({x:-pick(LANES),z:rnd(500),v:rnd(20,30),m:pick([0,1,2,3,6,7,10,11])});for(const k in keys)keys[k]=0;padLabels();toast(trip?`الطريق ${toP(CNAMES[to])}، سوق على مهلك`:bike?'عدّي قريب من العربيات، و«رفعة» بتضاعف النقط':'الحق البوابة اللي جاية قبل ما الوقت يخلص',3.4)}
+function stepHighway(dt){const g=hw;if(g.over)return;if(g.haul){stepHaul(dt);stepFx(dt);return}const top=g.bike?50:46,st=clamp(steerIn()*(.6+sv.sens*.4),-1.3,1.3);
+  const wheel=g.bike&&keys.brake;g.v+=(keys.gas?(top-g.v)*.3:-3.5)*dt;if(!g.bike&&keys.brake)g.v-=22*dt;g.v=clamp(g.v,g.bike?16:0,top);
+  if(g.bike){g.wh=clamp(g.wh+(wheel?1.7:-3)*dt,0,1);if(g.wh>.5){g.up+=dt;g.score+=g.v*dt*.12;if(g.up>4.2){crashHw('طوّلت في الرفعة ووقعت على ضهرك.');return}if(g.up>3)say('نزّلها! هتقع',.3)}else g.up=0}
+  g.lat+=(st-g.lat)*Math.min(1,dt*7);const lim=g.wh>.4?.5:1;g.x+=g.lat*(4+g.v*.22)*lim*dt;if(g.x<3.4||g.x>17){g.x=clamp(g.x,3.4,17);g.v*=1-1.2*dt}
+  g.z+=g.v*dt;g.score+=g.v*dt*.05;g.ct-=dt;if(g.ct<0)g.combo=0;
+  if((g.sp-=g.v*dt)<0){g.sp=rnd(26,44)-Math.min(14,g.z/600);const l=pick(LANES);if(!g.cars.some(c=>Math.abs(c.z-g.z-240)<16&&Math.abs(c.x-l)<2)){const m=pick([0,1,2,3,4,6,7,9,10,11,12,12]);g.cars.push({x:l,tx:l,z:g.z+240,v:m>9?rnd(9,13):rnd(11,19),m,L:m==12?5.2:m==10?4.7:2.3})}}
+  for(const c of g.cars){c.z+=c.v*dt;for(const o of g.cars)if(o!==c&&Math.abs(o.x-c.x)<2&&o.z>c.z&&o.z-c.z<c.L+o.L+5)c.v=Math.min(c.v,o.v);
+    if(!g.bike&&c.m<10&&Math.random()<dt*.05&&c.z>g.z+30){const n=pick(LANES);if(Math.abs(n-c.tx)<5&&!g.cars.some(o=>o!==c&&Math.abs(o.z-c.z)<14&&Math.abs(o.x-n)<2))c.tx=n}c.x+=clamp(c.tx-c.x,-1.6*dt,1.6*dt);
+    const dz=Math.abs(c.z-g.z),dx=Math.abs(c.x-g.x),hwid=(g.bike?.35:.88)+(c.m>9?1.2:.88);
+    if(dz<c.L+(g.bike?.9:2)&&dx<hwid){crashHw(null);return}
+    if(!c.p&&c.z<g.z-1){c.p=1;if(dx<hwid+1.15&&g.v>20){g.near++;mark('near');g.combo=Math.min(9,g.combo+1);g.ct=4;g.score+=6*g.combo;beep(700+g.combo*90,.1);say(g.combo>1?`على الشعرة! ×${num(g.combo)}`:'على الشعرة!',.9)}}}
+  if(g.conv)stepConv(g,dt);g.cars=g.cars.filter(c=>c.z>g.z-30);for(const o of g.on){o.z-=o.v*dt;if(o.z<g.z-30){o.z=g.z+rnd(320,560);o.x=-pick(LANES)}}
+  if(g.trip){if(g.z>g.trip-6&&!g.over){g.over=1;if(g.sahel){endSahel();return}const f=(sv.car==4?450:300)*(roadKm(CITY,g.to)>300?1.6:1);earn(f);addXP(10);cash();paused=true;dialog('حمد الله على السلامة',`وصلت ${CNAMES[g.to]}، وكسبت ${num(f)} جنيه من ركاب السفر.`,[['ادخل المدينة',()=>goCity(g.to)]])}}
+  else if(!g.bike){g.t-=dt;if(g.z>g.gate){g.gi++;const add=Math.max(20,34-g.gi*1.5);g.t+=add;g.gate+=1000;cash();toast(`بوابة! زودنا ${num(add)} ثانية`,1.8)}if(g.t<=0)crashHw('الوقت خلص قبل البوابة.')}}
+function crashHw(why){const g=hw;if(!why)bump();if(g.trip){g.over=1;dialog('خبطة!',`فاضل ${num(Math.max(1,hwKm(g)*(1-g.z/g.trip)))} كيلو. الونش ظبط العربية، تكمّل؟`,[['كمّل الطريق',()=>{g.over=0;g.v=14;g.cars=g.cars.filter(c=>Math.abs(c.z-g.z)>45);for(const k in keys)keys[k]=0;$('sheet').hidden=true;paused=false}],['الرئيسية',menu]]);return}g.over=1;const m=Math.round(g.score/(g.bike?5:4)),k=g.bike?'moto':'des',val=g.bike?Math.round(g.score):Math.round(g.z),nb=val>sv[k];if(nb)sv[k]=val;earn(m);const rv=rivalResult(g.bike?'M':'D',val);
+  dialog(why?'خلصت':'خبطة!',`${why?why+' ':''}مشيت ${num(g.z)} متر، وعدّيت ${num(g.near)} مرة على الشعرة، وكسبت ${num(m)} جنيه.${nb?' رقم قياسي جديد!':''}${rv}`,[['العب تاني',()=>startHighway(g.bike)],['الرئيسية',menu]])}
+
+/* ---------- checkpoint duty ---------- */
+const RANKS=['عسكري','أمين شرطة','ملازم','نقيب','رائد','عميد'],LET='أبجدرسصطعفقلمنهـوى'.replace('ـ','').split('');
+const DRV=['محمود السيد','عماد فتحي','ياسر حسن','كريم عادل','هاني جمال','سامح نبيل','رامي شوقي','أحمد سعد','نورا كامل','مي طارق','شيرين عزت'],CLR=['أزرق','رمادي','أحمر','بيج','أخضر','أسود','أبيض','بيج','أصفر','أبيض'];
+const plate=()=>pick(LET)+' '+pick(LET)+' '+pick(LET)+' '+num(rnd(100,999)|0).replace(/[٬,]/g,'');
+const PX=6*P-4,PZ=5*P+34;let po=null;
+function startPost(){resetCity();mode='post';paused=false;show('duty');document.body.dataset.m=mode;toastT=0;$('toast').className='';po={t:100,ok:0,bad:0,c:null,lv:sv.rank,wanted:plate(),st:0};
+  const r=[['الرخصة منتهية: ركنه على جنب']];if(po.lv>=0)r.push(['نمرة الرخصة غير نمرة العربية: ركنه']);if(po.lv>=1)r.push([`مطلوب النمرة ${po.wanted}: ركنها`]);if(po.lv>=2)r.push(['ركاب أكتر من المسموح: ركنه']);if(po.lv>=3)r.push(['لون العربية غير اللي في الرخصة: ركنها']);
+  $('rules').innerHTML='';for(const x of r){const li=document.createElement('li');li.textContent=x[0];$('rules').append(li)}nextCar()}
+function nextCar(){const m=rnd(10)|0,p=plate(),now=new Date(),y=now.getFullYear(),mo=now.getMonth()+1,c={m,p,lp:p,n:pick(DRV),ey:y+1+(rnd(3)|0),em:1+(rnd(12)|0),max:m==6||m==7?14:m==8?3:4,col:CLR[m],lc:CLR[m],bad:'',z:PZ-60,s:0,v:12};c.pas=1+(rnd(c.max)|0);
+  if(Math.random()<.5){const k=pick(['exp','plate','want','pas','col'].slice(0,po.lv>=3?5:po.lv>=2?4:po.lv>=1?3:2));
+    if(k=='exp'){c.ey=mo>1&&Math.random()<.5?y:y-1;c.em=c.ey==y?1+(rnd(mo-1)|0):1+(rnd(12)|0);c.bad='الرخصة كانت منتهية'}
+    if(k=='plate'){const a=p.split(' ');a[3]=a[3].slice(0,-1)+num((['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'].indexOf(a[3].slice(-1))+3)%10);c.lp=a.join(' ');c.bad='النمرة ماكانتش مطابقة'}
+    if(k=='want'){c.p=c.lp=po.wanted;c.bad='دي العربية المطلوبة'}
+    if(k=='pas'){c.pas=c.max+1+(rnd(3)|0);c.bad='الركاب كانوا زيادة'}
+    if(k=='col'){do c.lc=pick(CLR);while(c.lc==c.col);c.bad='اللون ماكانش مطابق'}}
+  po.c=c;$('papers').hidden=true}
+function judge(pass){const c=po.c;if(!c||c.s!=1)return;const right=pass==!c.bad;c.s=pass?2:3;$('papers').hidden=true;if(right){po.ok++;mark('post');beep(880,.15);toast(pass?'تمام، اتفضل يا أسطى':'مسكته! '+c.bad,1.4)}else{po.bad++;beep(140,.4,'sawtooth',.14);toast(pass?'غلط! '+c.bad:'غلط! ورقه كان سليم',2)}
+  if(po.bad>=3)endPost('٣ غلطات. الظابط زعلان.')}
+function endPost(why){const p=po.ok*15;if(po.ok>sv.post)sv.post=po.ok;sv.xp+=po.ok;let up='';while(sv.rank<RANKS.length-1&&sv.xp>=(sv.rank+1)*(sv.rank+2)*4){sv.rank++;up=` اترقيت وبقيت ${RANKS[sv.rank]}!`}earn(p);paused=true;dialog('الوردية خلصت',`${why} فحصت ${num(po.ok)} عربية صح وكسبت ${num(p)} جنيه.${up}`,[['وردية تانية',startPost],['الرئيسية',menu]])}
+function stepPost(dt){po.t-=dt;if(po.t<=0){endPost('الوقت خلص.');return}const c=po.c;
+  if(c.s==0){const d=PZ-c.z;c.v=Math.min(12,Math.max(.6,d*1.1));c.z+=c.v*dt;if(d<.25){c.s=1;c.v=0;const f=(a,b)=>{$(a).textContent=b};f('pn',c.n);f('pp1',c.lp);f('pe',num(c.em)+' / '+num(c.ey).replace(/[٬,]/g,''));f('pc',c.lc);f('ps',num(c.max));f('cp',c.p);f('cc',c.col);f('cs',num(c.pas));$('papers').hidden=false}}
+  else if(c.s>1){c.v=Math.min(14,c.v+7*dt);c.z+=c.v*dt;c.x=(c.x||0)+(c.s==3?-Math.min(3,c.v)*dt*1.4:0);if(c.z>PZ+(c.s==3?20:30))nextCar()}}

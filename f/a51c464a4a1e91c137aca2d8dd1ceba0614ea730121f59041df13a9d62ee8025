@@ -1,0 +1,16 @@
+'use strict';
+/* إعادة آخر ٢٠ ثانية من كذا زاوية، بالبطيء */
+const RB_=[];let recT=0,rep=null;
+function record(dt){if(mode!='play'||rep||paused)return;if((recT-=dt)>0)return;recT=.1;const near_=traffic.filter(c=>dist(c,pl)<85).sort((a,b)=>dist(a,pl)-dist(b,pl)).slice(0,16);
+  RB_.push({x:pl.x,y:pl.y,z:pl.z,h:pl.h,v:pl.v,lat:pl.lat,s:pl.slope,tip,tod,c:near_.map(c=>[c,c.m,c.x,c.z,c.h]),cp:cop?[cop.x,cop.z,cop.h]:null});if(RB_.length>200)RB_.shift()}
+const RVN=['من الجنب','من قدام','طيارة','من العجلة','من بعيد'];
+function startReplay(){if(RB_.length<30){toast('سوق شوية الأول',1.6);return}$('sheet').hidden=true;$('hud').hidden=true;$('toast').className='';paused=true;rep={t:0,sp:.5,a:0,at:0,auto:1,pl:{...pl},tr:traffic.slice(),tip,tod,cop,foe,scn};foe=null;$('rep').hidden=false;$('rpS').textContent='بطيء';for(const k in keys)keys[k]=0;engineSound(0,0,0,0)}
+function endReplay(){const r=rep;if(!r)return;if(vrec)vidStop(1);Object.assign(pl,r.pl);traffic.length=0;traffic.push(...r.tr);tip=r.tip;tod=r.tod;cop=r.cop;foe=r.foe;rep=null;$('rep').hidden=true;$('hud').hidden=false;paused=false;camSnap();if(r.film)filmDone();else pauseMenu()}
+function stepReplay(dt){const r=rep;if(photo)return;if(!r.stop)r.t+=dt*r.sp;const D=(RB_.length-1)*.1;if(r.t>=D){if(r.film){endReplay();return}r.t=0}T+=dt*(r.stop?0:r.sp);if(r.auto&&(r.at+=dt)>5.5){r.at=0;r.a=(r.a+1)%RVN.length;r.fx=null}
+  const i=Math.min(RB_.length-2,r.t*10|0),k=clamp(r.t*10-i,0,1),A=RB_[i],B=RB_[i+1],L=(a,b)=>a+(b-a)*k,H=(a,b)=>a+angd(b,a)*k;Object.assign(pl,{x:L(A.x,B.x),y:L(A.y,B.y),z:L(A.z,B.z),h:H(A.h,B.h),v:L(A.v,B.v),lat:L(A.lat,B.lat),slope:L(A.s,B.s)});tip=L(A.tip,B.tip);tod=A.tod;
+  traffic.length=0;for(const[c,m,x,z,h]of A.c){const q=B.c.find(o=>o[0]===c);traffic.push({m,x:q?L(x,q[2]):x,z:q?L(z,q[3]):z,h:q?H(h,q[4]):h,v:4,a:0,wed:c.wed,mx:c.mx,blink:0,run:1})}cop=A.cp?{x:A.cp[0],z:A.cp[1],h:A.cp[2]}:null;$('rpB').style.width=r.t/D*100+'%'}
+function repCam(asp){const r=rep,s=Math.sin(pl.h),c=Math.cos(pl.h),y=pl.y,K=asp<1?1.75:1;let fov=.9;
+  if(r.a==0){cam=[pl.x+c*5.6*K-s*1.2,y+1.15*K,pl.z-s*5.6*K-c*1.2];tgt=[pl.x+s*.8,y+.85,pl.z+c*.8]}else if(r.a==1){cam=[pl.x+s*7.2*K+c*1.6,y+.9*K,pl.z+c*7.2*K-s*1.6];tgt=[pl.x,y+.9,pl.z]}
+  else if(r.a==2){const a=r.t*.35;cam=[pl.x+Math.sin(a)*13,y+17,pl.z+Math.cos(a)*13];tgt=[pl.x,y,pl.z]}else if(r.a==3){cam=[pl.x+c*1.45-s*2.5,y+.55,pl.z-s*1.45-c*2.5];tgt=[pl.x+c*.95+s*3,y+.62,pl.z-s*.95+c*3];fov=1.12}
+  else{if(!r.fx||Math.hypot(r.fx[0]-pl.x,r.fx[1]-pl.z)>62){r.fx=[pl.x+s*36+c*7.2,pl.z+c*36-s*7.2]}cam=[r.fx[0],y+2.6,r.fx[1]];tgt=[pl.x,y+.8,pl.z];fov=.55}
+  if(r.a!=2&&r.a!=4){const q={x:cam[0],z:cam[2]};collide(q,.5);cam[0]=q.x;cam[2]=q.z}return fov}

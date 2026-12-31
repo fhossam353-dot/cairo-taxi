@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تاكسي القاهرة</title>
+<meta name="claude:search" content="Cairo Taxi: a 3D open-world taxi driving game set in Egypt, in Egyptian Arabic and English. Nine cities (Cairo, Alexandria, Luxor and Aswan, Sharm El-Sheikh, Fayoum, Port Said, Siwa, Hurghada, Mansoura and Tanta), passengers, side jobs, a twelve-chapter story, missions, races, walking, a cafe with backgammon and dominoes, a metro, a train to Aswan, boats, a drift yard, a dune safari, a desert rally and an amusement park.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800&family=Lalezar&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="gl" aria-label="شوارع اللعبة"></canvas>
+<div id="vig"></div>
+<div id="load"><div><div class="logo off"><b>تاكسي القاهرة</b><i></i></div><p>بندوّر الموتور...</p><div class="ldb"><i id="ldP"></i></div></div></div>
+
+<section id="menu" class="screen" hidden>
+  <h1 class="logo"><b>تاكسي القاهرة</b><i></i></h1>
+  <div id="me">
+    <div id="lic"><b id="rkN"></b><div class="bar"><i id="rkP"></i></div><span id="stat"></span></div>
+    <button id="dayB"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1.100 4v5.400l4 2.300-1.100 1.900-5.100-3V6z"/></svg><b>الوردية</b><em id="dayN"></em></button>
+    <button id="offB"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.500h6A1.500 1.500 0 0 1 16.500 5v2H21v5.500h-7V11h-4v1.500H3V7h4.500V5A1.500 1.500 0 0 1 9 3.500m.500 2V7h5V5.500zM3 14h7v1.500h4V14h7v6.500H3z"/></svg><b>المكتب</b><em id="offN"></em></button>
+    <button id="mShop"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2.500 21V8.500L12 3l9.500 5.500V21h-3v-9.500h-13V21zM7 13h10v2.200H7zM7 16.500h10V21H7z"/></svg><b>الجراج</b></button>
+    <button id="mSet"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M3.500 5.500h9.200a3 3 0 0 1 5.600 0h2.200v2h-2.200a3 3 0 0 1-5.600 0H3.500zM3.500 16.500h2.200a3 3 0 0 1 5.600 0h9.200v2h-9.200a3 3 0 0 1-5.600 0H3.500z"/></svg><b>الإعدادات</b></button>
+  </div>
+  <button id="lngB" class="notr" hidden></button>
+  <button id="upd" hidden><b id="updT"></b><span id="updN"></span></button>
+  <div id="go">
+    <button id="mGo"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M9.500 2.500h5V5h-5zM6.500 6h11l2 5.500L21 12.500V18h-2v2.500h-3V18H8v2.500H5V18H3v-5.500l1.500-1zM7.900 8l-1.200 3.500h10.600L16.100 8zM6.600 13.600a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600m10.800 0a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600"/></svg><b>التاكسي</b><span>زباين وشوارع القاهرة</span></button>
+    <button id="mBus"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M5.500 3h13L20.500 12v6.500H19V21h-3v-2.500H8V21H5v-2.500H3.500V12zM7.100 5l-1.300 6.200h12.400L16.900 5zM6.800 13.500a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600m10.400 0a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600"/></svg><b>الميكروباص</b><span>حمّل من الموقف</span></button>
+    <button id="mAll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg><b>كل حاجة قدامك</b><span id="allN"></span></button>
+  </div>
+</section>
+
+<section id="hub" class="screen" hidden><div class="hd"><h2>تلعب إيه؟</h2><div id="hubT" class="tabs"></div><button class="xb" id="hubX" aria-label="اقفل"><svg viewBox="0 0 24 24"><path d="M5.600 4 12 10.400 18.400 4 20 5.600 13.600 12 20 18.400 18.400 20 12 13.600 5.600 20 4 18.400 10.400 12 4 5.600z"/></svg></button></div><div id="hubB"></div></section>
+
+<div id="lids"></div>
+<section id="hud" class="screen" hidden>
+  <div id="tag2" hidden></div>
+  <div id="tag" hidden></div>
+  <div id="top">
+    <button id="info" class="sign" aria-label="الفلوس والبنزين. دوس علشان تروح لأقرب بنزينة"><span id="money"></span><span id="fuelBox"><svg viewBox="0 0 24 24"><path d="M4 3h9v8h1.500a2 2 0 0 1 2 2v4a1 1 0 0 0 2 0V9l-2.500-2.500 1.300-1.300L20.500 8.500V17a3 3 0 0 1-6 0v-4H13v8H3v-2h1zM6 5v4h5V5z"/></svg><span class="bar"><i id="fuel"></i></span></span></button>
+    <div id="side"><canvas id="map" width="248" height="248"></canvas>
+      <div id="tools">
+        <button id="pause" aria-label="وقف"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+        <button id="mobB" aria-label="الموبايل"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 1h10a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2m0 4v12h10V5zm5 13.300a1.400 1.400 0 1 0 0 2.800 1.400 1.400 0 0 0 0-2.800"/></svg><em id="mobN" hidden></em></button>
+        <button id="plcB" aria-label="الأماكن" hidden><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7m0 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5"/></svg></button>
+        <button id="swpB" aria-label="بدّل بين التاكسي والميكروباص"><svg viewBox="0 0 24 24"><path d="M7 3v4h11v3H7v4L1.500 8.500zM17 10.500v4H6v3h11v4l5.500-5.500z"/></svg></button>
+        <button id="camB" aria-label="غيّر الكاميرا"><svg viewBox="0 0 24 24"><path d="M9 4h6l1.5 3H21v13H3V7h4.500zM12 9a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9"/></svg></button>
+        <button id="phoB" aria-label="صوّر المكان"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 4h18v16H3zm2 2v9.500l4-4 3.500 3.500 2.500-2.500 4 4V6zm10.500 1.500a1.800 1.800 0 1 1 0 3.600 1.800 1.800 0 0 1 0-3.600"/></svg></button>
+        <button id="radB" aria-label="الراديو"><svg viewBox="0 0 24 24"><path d="M9 4l11-2v14.500a3.500 3.500 0 1 1-2-3.200V7l-7 1.300v10.200a3.500 3.500 0 1 1-2-3.200z"/></svg></button>
+        <button id="plyB" aria-label="شغّل أو وقّف الراديو" hidden></button>
+        <button id="nxtB" aria-label="الأغنية اللي بعدها" hidden><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg></button>
+        <button id="outB" aria-label="انزل من العربية" hidden><svg viewBox="0 0 24 24"><path d="M13 2a2.300 2.300 0 1 1 0 4.600A2.300 2.300 0 0 1 13 2M9.500 8h4.300l2.700 3.500 3 1-.700 2-3.800-1.300-1-1.200-.8 3.400 2.800 2.600V22h-2.200v-3.300L10.500 16l-1.300 3.500L6 22l-1.500-1.500L7.300 18l1.700-7.500-1.800.8-.9 2.700-2-.6 1.300-3.900z"/></svg></button>
+      </div></div>
+  </div>
+  <div id="job"><b id="jt"></b><span id="js"></span><div class="bar" id="jb"><i id="jp"></i></div></div>
+  <div id="cop" hidden>البوليس وراك</div>
+  <div id="speed"></div><div id="lim" aria-label="السرعة المقررة" hidden></div>
+  <div id="tut" hidden><p><b id="tutN"></b><span id="tutX"></span></p><button id="tutS">تخطّي الشرح</button></div>
+  <div id="talk" hidden><p><b id="talkW"></b><span id="talkX"></span></p><div id="talkO"></div></div>
+  <button id="act" hidden></button>
+  <div id="zaf" hidden><i></i><b>زمّر مع الدقّة</b></div>
+  <div id="cmd" hidden><button data-k="l">شمال</button><button data-k="s">على طول</button><button data-k="r">يمين</button><button data-k="slow">هدّي</button><button data-k="stop" class="red">قف</button><button data-k="go">كمّل</button></div>
+  <div id="pads">
+    <div><button id="whl" aria-label="عجلة القيادة" hidden><svg id="whlS" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 3a47 47 0 1 0 0 94 47 47 0 0 0 0-94m0 12a35 35 0 0 1 34.500 29H62a13 13 0 0 0-24 0H15.500A35 35 0 0 1 50 15M15.500 56H38a13 13 0 0 0 7 7v21.600A35 35 0 0 1 15.500 56M55 84.600V63a13 13 0 0 0 7-7h22.500A35 35 0 0 1 55 84.600"/></svg></button><button class="pad" id="L" aria-label="شمال"><svg viewBox="0 0 24 24"><path d="M16 4v16L5 12z"/></svg></button><button class="pad" id="R" aria-label="يمين"><svg viewBox="0 0 24 24"><path d="M8 4v16l11-8z"/></svg></button><button id="horB" class="pad" aria-label="الزمارة"><svg viewBox="0 0 24 24"><path d="M3 9h4l8-5v16l-8-5H3zM17 8.500l4-2v2.200l-4 1.500zM17 13.800l4 1.500v2.200l-4-2z"/></svg></button></div>
+    <div><button class="pad" id="brake">فرامل</button><button class="pad" id="gas">بنزين</button></div>
+  </div>
+</section>
+
+<section id="duty" class="screen" hidden><button class="xb cx" id="duX" aria-label="اقفل"><svg viewBox="0 0 24 24"><path d="M5.600 4 12 10.400 18.400 4 20 5.600 13.600 12 20 18.400 18.400 20 12 13.600 5.600 20 4 18.400 10.400 12 4 5.600z"/></svg></button>
+  <div class="card" id="orders"><div><b>تعليمات الوردية</b><span id="dt"></span></div><ul id="rules"></ul></div>
+  <div class="card" id="papers" hidden>
+    <table><thead><tr><th></th><th>في الرخصة</th><th>في العربية</th></tr></thead><tbody>
+      <tr><th>النمرة</th><td id="pp1"></td><td id="cp"></td></tr><tr><th>اللون</th><td id="pc"></td><td id="cc"></td></tr>
+      <tr><th>الركاب</th><td>لحد <span id="ps"></span></td><td id="cs"></td></tr><tr><th>تنتهي</th><td id="pe"></td><td id="today"></td></tr>
+      <tr><th>السواق</th><td colspan="2" id="pn"></td></tr></tbody></table>
+    <div class="two"><button id="yes">عدّي</button><button id="no" class="red">اركن على جنب</button></div>
+  </div>
+  <button id="dutyOut" class="out">خروج</button>
+</section>
+
+<section id="garage" class="screen" hidden><div class="card" id="gMain">
+  <div class="hd"><h2 id="cn"></h2><button class="xb" id="gmX" aria-label="اقفل"><svg viewBox="0 0 24 24"><path d="M5.600 4 12 10.400 18.400 4 20 5.600 13.600 12 20 18.400 18.400 20 12 13.600 5.600 20 4 18.400 10.400 12 4 5.600z"/></svg></button></div><p id="cd"></p>
+  <div class="row"><span>السرعة</span><div class="bar"><i id="s1"></i></div></div>
+  <div class="row"><span>العزم</span><div class="bar"><i id="s2"></i></div></div>
+  <div class="row"><span>التوفير</span><div class="bar"><i id="s3"></i></div></div>
+  <div class="act"><button id="prev" aria-label="اللي قبله"><svg viewBox="0 0 24 24"><path d="M8 4v16l11-8z"/></svg></button><button id="buy" class="red"></button><button id="next" aria-label="اللي بعده"><svg viewBox="0 0 24 24"><path d="M16 4v16L5 12z"/></svg></button></div>
+  <button id="mInst" class="mi" hidden></button><button id="mIns" class="mi" hidden></button><button id="mWork" class="mi">الورشة: صيانة وتزيين</button><button id="shut" class="link">رجوع</button>
+</div><div class="card" id="gWork" hidden><div class="hd"><h2 id="wsN"></h2><button class="xb" id="gwX" aria-label="اقفل"><svg viewBox="0 0 24 24"><path d="M5.600 4 12 10.400 18.400 4 20 5.600 13.600 12 20 18.400 18.400 20 12 13.600 5.600 20 4 18.400 10.400 12 4 5.600z"/></svg></button></div><p id="wsM"></p><div id="wsT"></div><div id="wsB"></div><div id="wsTry" hidden></div><button id="wsX" class="link">رجوع للجراج</button></div></section>
+<section id="fair" class="screen" hidden><div class="fh"><b id="fairH"></b><span id="fairM"></span><button class="xb" id="fairX" aria-label="اقفل"><svg viewBox="0 0 24 24"><path d="M5.600 4 12 10.400 18.400 4 20 5.600 13.600 12 20 18.400 18.400 20 12 13.600 5.600 20 4 18.400 10.400 12 4 5.600z"/></svg></button></div>
+  <div class="fb"><div class="ft"><b id="fairT"></b><span id="fairS"></span></div><div class="bar" id="fairP" hidden><i></i></div><div id="fairB"></div></div></section>
+
+<section id="photo" hidden><button class="xb cx" id="phQ" aria-label="اقفل"><svg viewBox="0 0 24 24"><path d="M5.600 4 12 10.400 18.400 4 20 5.600 13.600 12 20 18.400 18.400 20 12 13.600 5.600 20 4 18.400 10.400 12 4 5.600z"/></svg></button><img id="photoI" alt="صورة من اللعبة" hidden><div><button id="phX">رجوع</button><button id="phS" class="red">صوّر</button></div></section>
+
+<section id="rep" hidden><button class="xb cx" id="rpX" aria-label="اقفل"><svg viewBox="0 0 24 24"><path d="M5.600 4 12 10.400 18.400 4 20 5.600 13.600 12 20 18.400 18.400 20 12 13.600 5.600 20 4 18.400 10.400 12 4 5.600z"/></svg></button><div class="bar"><i id="rpB"></i></div><div class="rb"><button id="rpP">وقّف</button><button id="rpS">بطيء</button><button id="rpA">زاوية تانية</button><button id="rpV">احفظ فيديو</button><button id="rpC" class="red">صوّر</button></div></section>
+
+<section id="sheet" class="screen" hidden><div class="card"><div class="hd"><h2 id="sh"></h2><button id="shX" class="xb" aria-label="اقفل"><svg viewBox="0 0 24 24"><path d="M5.600 4 12 10.400 18.400 4 20 5.600 13.600 12 20 18.400 18.400 20 12 13.600 5.600 20 4 18.400 10.400 12 4 5.600z"/></svg></button></div><div id="sb"></div><div id="sa"></div></div></section>
+<div id="live" hidden><b id="lvV"></b><div id="lvC"></div><p id="lvQ" hidden></p></div>
+<div id="bigN" hidden></div><div id="filmT" hidden></div>
+<div id="toast" role="status"></div><div id="fps" hidden></div><div id="flash"></div><div id="warm" hidden></div>
+
+<script>try{if(localStorage.getItem('ym-lang')=='en')document.write('<script src="js/en.js"><\/script><script src="js/tr.js"><\/script>')}catch(e){}</script>
+<script src="js/engine.js"></script>
+<script src="js/glow.js"></script>
+<script src="js/alex.js"></script>
+<script src="js/luxor.js"></script>
+<script src="js/sharm.js"></script>
+<script src="js/fayoum.js"></script>
+<script src="js/portsaid.js"></script>
+<script src="js/siwa.js"></script>
+<script src="js/hurghada.js"></script>
+<script src="js/delta.js"></script>
+<script src="js/world.js"></script>
+<script src="js/rigs.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/old.js"></script>
+<script src="js/horns.js"></script>
+<script src="js/ring.js"></script>
+<script src="js/microbus.js"></script>
+<script src="js/lines.js"></script>
+<script src="js/talk.js"></script>
+<script src="js/law.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/game.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/radio.js"></script>
+<script src="js/cockpit.js"></script>
+<script src="js/feel.js"></script>
+<script src="js/canal.js"></script>
+<script src="js/workshop.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/features.js"></script>
+<script src="js/more.js"></script>
+<script src="js/walk.js"></script>
+<script src="js/games.js"></script>
+<script src="js/jobs2.js"></script>
+<script src="js/rides.js"></script>
+<script src="js/replay.js"></script>
+<script src="js/saga.js"></script>
+<script src="js/park.js"></script>
+<script src="js/duty.js"></script>
+<script src="js/street.js"></script>
+<script src="js/haul.js"></script>
+<script src="js/plus.js"></script>
+<script src="js/season.js"></script>
+<script src="js/fair.js"></script>
+<script src="js/fair2.js"></script>
+<script src="js/drift.js"></script>
+<script src="js/me.js"></script>
+<script src="js/jobs3.js"></script>
+<script src="js/rail.js"></script>
+<script src="js/alley.js"></script>
+<script src="js/day2.js"></script>
+<script src="js/jobs4.js"></script>
+<script src="js/kosh.js"></script>
+<script src="js/raid.js"></script>
+<script src="js/sjet.js"></script>
+<script src="js/luna.js"></script>
+<script src="js/bank.js"></script>
+<script src="js/video.js"></script>
+<script src="js/pad.js"></script>
+<script src="js/phone.js"></script>
+<script src="js/hub.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+'use strict';
+/* توهّج الإضاءة: نسخة صغيرة من الصورة، ناخد منها النور القوي ونفرشه حواليه */
+const BLM=(()=>{if(LV=='low')return null;
+ const V=`out vec2 u;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);u=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+ const cut=prog(V,`in vec2 u;uniform sampler2D B;uniform vec4 K;out vec4 o;void main(){vec3 c=vec3(0);for(int i=0;i<4;i++)c+=texture(B,u+(vec2(i&1,i>>1)-.5)*K.xy*2.).rgb*.25;float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(K.z,K.w,l),1);}`),
+ blur=prog(V,`in vec2 u;uniform sampler2D B;uniform vec4 K;out vec4 o;void main(){vec3 c=texture(B,u).rgb*.227;c+=(texture(B,u+K.xy*1.385).rgb+texture(B,u-K.xy*1.385).rgb)*.316;c+=(texture(B,u+K.xy*3.23).rgb+texture(B,u-K.xy*3.23).rgb)*.07;o=vec4(c,1);}`),
+ mixP=prog(V,`in vec2 u;uniform sampler2D B,B2;uniform vec4 K;out vec4 o;void main(){vec3 c=texture(B,u).rgb*K.x+texture(B2,u).rgb*K.y;o=vec4(min(c,vec3(1)),1);}`);
+ for(const p of[cut,blur,mixP]){gl.useProgram(p.p);gl.uniform1i(p.u.B,7);if(p.u.B2)gl.uniform1i(p.u.B2,8)}cur=null;
+ return{cut,blur,mixP,va:gl.createVertexArray(),w:0,h:0,src:null,t:[]}})();
+function blmTex(w,h,fmt){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,fmt,w,h,0,fmt==gl.RGB8?gl.RGB:gl.RGBA,gl.UNSIGNED_BYTE,null);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);return t}
+// two sizes: a tight halo and a wide soft one
+function bloomPass(nt){const b=BLM;if(!b||sv.glow===0||LV=='mid'&&sv.glow!==1&&nt<.3)return;const W=cv.width,H=cv.height;gl.activeTexture(gl.TEXTURE7);
+ if(b.w!=W||b.h!=H){for(const q of b.t){gl.deleteTexture(q.t);gl.deleteFramebuffer(q.f)}if(b.src)gl.deleteTexture(b.src);b.w=W;b.h=H;b.src=blmTex(W,H,gl.RGB8);b.t=[];for(const d of[4,4,16,16]){const w=Math.max(2,W/d|0),h=Math.max(2,H/d|0),t=blmTex(w,h,gl.RGBA8),f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);b.t.push({t,f,w,h})}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+ gl.bindTexture(gl.TEXTURE_2D,b.src);gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,W,H);
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(false);gl.bindVertexArray(b.va);
+ const go=(p,to,tex,k)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,to?to.w:W,to?to.h:H);const u=use(p);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform4f(u.K,...k);gl.drawArrays(gl.TRIANGLES,0,3)},[A,B,C,D]=b.t;
+ go(b.cut,A,b.src,[1/W*2,1/H*2,.88-.2*nt,1.04-.06*nt]);go(b.blur,B,A.t,[1/A.w,0,0,0]);go(b.blur,A,B.t,[0,1/A.h,0,0]);go(b.cut,C,A.t,[1/A.w*2,1/A.h*2,-1,-.5]);for(let i=0;i<2;i++){go(b.blur,D,C.t,[1/C.w,0,0,0]);go(b.blur,C,D.t,[0,1/C.h,0,0])}
+ gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,C.t);gl.activeTexture(gl.TEXTURE7);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);go(b.mixP,null,A.t,[.2+.22*nt,.26+.3*nt,0,0]);
+ gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.depthMask(true);gl.activeTexture(gl.TEXTURE0)}

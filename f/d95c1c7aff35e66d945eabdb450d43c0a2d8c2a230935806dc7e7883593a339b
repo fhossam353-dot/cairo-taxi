@@ -1,0 +1,38 @@
+'use strict';
+/* كلام الشارع: اتفاق على الأجرة، وحكاوي السكة، والباقي في الميكروباص، وبياعين الإشارات */
+let Talk=null,deal=null,boarding=null,talkT=0,vendT=20,chatted=[];
+const fem=lady;
+// every speaker gets a slightly different pitch, always the same for the same name
+const voR=n=>{let h=7;for(const c of String(n))h=(h*31+c.charCodeAt(0))%997;return .93+h/997*.15};
+const speak=(t,f,who='')=>vo(t,+!!f,voR(who));
+function talk(who,text,opts=[],sec=0,out=null,f=false,mute=false){Talk={who,text,opts,sec,out,f};$('talkW').textContent=who;$('talkX').textContent=text;$('talkO').replaceChildren(...opts.map(([t,fn])=>el('button',{textContent:t,onclick(){audio();const c=Talk;Talk=null;$('talk').hidden=true;fn();void c}})));$('talk').hidden=false;if(mute!==true)speak(mute||text,f,who)}
+const reply=(who,text,f,v)=>talk(who,text,[],2.8,null,f,v||false);
+function hush(){Talk=null;deal=null;$('talk').hidden=true}
+const r5=v=>Math.max(5,Math.round(v/5)*5);
+/* ---------- agreeing on the fare ---------- */
+function startDeal(r,to){const D=pathLen(routeTo(to.x,to.z)),C=car(),F=r5((12+D*.11)*(C.m||1)*(r.vip?1.7:r.call||1)*rankPay()*farePlus()*(khOn()?1.4:1)),hi=r5(F*1.4),f=fem(r.m),you=f?'يا أسطى':'يا ريس';deal={r,to,D};pl.v=0;
+  const no=([t,v])=>{r.no=T+40;deal=null;reply(r.n,t,f,v)},ok=(fare,t,v)=>{const i=riders.indexOf(r);if(i>=0)riders.splice(i,1);deal=null;if(t)reply(r.n,t,f,v);boarding={r,to,D,fare,t:0};const[x,z]=doorAt();walker(r.m,r.x,r.z,x,z,()=>beginJob())};
+  if(r.reg!==undefined){talk(r.n,`أهلا يا أسطى! ${to.n} لو سمحت.`,[[`اتفضل، ${num(F)} جنيه`,()=>ok(F,'تسلم.','#yes')],['معلش، مشغول',()=>{r.no=T+40;deal=null;hush()}]],0,null,f,['#hello',to.n]);return}
+  const q=rnd(3)|0;talk(r.n,r.fan?`إنت الأسطى بتاع اللايف! ${to.n}، وعايز أطلع معاك في الفيديو`:r.vip&&q==1?`${to.n} بسرعة ومعايا اللي تطلبه!`:[`${to.n} ${you}؟ الأجرة كام؟`,`${to.n} لو سمحت، بكام؟`,`${to.n}؟ تاخد كام ${you}؟`][q],[
+    [`اركب، ${num(F)} جنيه`,()=>{const a=pick([['ماشي، توكّل على الله.','#go1'],['حلو كده، يلا بينا.','#go2'],['ربنا يبارك لك.','#go3']]);ok(F,...a)}],
+    [`${num(hi)}، السكة زحمة`,()=>{if(Math.random()<(r.vip?.85:.42)+repOf(hereD())*.003){mark('hi');ok(hi,'ماشي يا عم، أنا مستعجل.','#hi');return}const mid=r5((F+hi)/2);deal={r,to,D};const z=rnd(2)|0;talk(r.n,[`لا كتير! خليها ${num(mid)}.`,`ليه بس؟ أنا كل يوم بركبها بأقل. خد ${num(mid)}.`][z],[[`ماشي، ${num(mid)}`,()=>{mark('hi');ok(mid,'تسلم.','#yes')}],['لا، مايوفيش',()=>Math.random()<.3?ok(hi,'أمري لله، اطلع.','#okhi'):no(['خلاص، هشوف غيرك.','#no4'])]],0,null,f,['#mid1','#mid2'][z])}],
+    ['مش سكتي',()=>no(pick([['كلكم كده!','#no1'],['طب شكرا.','#no2'],['حسبي الله ونعم الوكيل.','#no3']]))]],0,null,f,r.vip&&q==1?[to.n,'#vip']:[to.n,'#ask'+(q+1)])}
+function beginJob(){const b=boarding;boarding=null;if(!b||mode!='play'||ms||race||roam||bus)return;if(b.r.fan){count('fan');sv.fol=(sv.fol||0)+20;if(lve){liveUp(22);liveSay(b.r.n,'أنا في التاكسي يا جماعة!!!','gf')}}const C=car();job={to:b.to,n:b.r.n,m:b.r.m,reg:b.r.reg,mood:100,D:b.D,fare:b.fare};job.lim=job.t=(b.D/8+20)*(b.r.vip?.82:1);talkT=rnd(5,9);chatted=[];beep(520,.1);beep(780,.14,'triangle',.14,.1);toast(`وصّل ${job.n} إلى ${job.to.n}`,2);jobStart(job);maybeInspector(job)}
+/* ---------- small talk on the way: [line, [answer, mood, reaction]...] ---------- */
+// lines that belong to one city only
+CHAT.push(by(['الله! القاهرة حلوة أوي من هنا.','b',['دي أم الدنيا',8,'أم الدنيا فعلا.'],['استنى لما تشوفها بالليل',6,'هاخد صورة بسرعة.']],['الله! ريحة البحر ترد الروح.','b',['نوّرت إسكندرية',8,'منوّرة بأهلها يا أسطى.'],['استنى لما تشوف الغروب',6,'هاخد صورة بسرعة.']],['الجبل هنا لونه بيتغير كل ساعة.','b',['ده سحر الصعيد',8,'سحر فعلا.'],['استنى ساعة الغروب',6,'هاخد صورة بسرعة.']],['المية هنا لونها يجنن.','b',['البحر الأحمر مفيش زيه',8,'عندك حق.'],['انزل غطس وشوف',6,'المرة الجاية إن شاء الله.']],['الهوا هنا نضيف أوي.','b',['خضرة ومية وصحرا',8,'التلاتة في مكان واحد!'],['لازم تاكل فطير',6,'بالعسل كمان!']],['بص المركب ده كبير إزاي!','b',['دي بتعدّي كل يوم من هنا',8,'ولا كإنها عمارة ماشية!'],['لازم تاكل سمك هنا',6,'وأنا جاي مخصوص علشانه.']],['الله! الهوا هنا نضيف أوي.','b',['نوّرت سيوة',8,'منوّرة بأهلها يا أسطى.'],['استنى لما تشوف النجوم بالليل',6,'هطفي الموبايل وأبص عليها.']],['البحر ده لونه حقيقي؟','b',['البحر الأحمر مابيكدبش',8,'هموت وأنزل المية!'],['استنى لما تشوف الجفتون',6,'حجزت مركب لبكرة.']],['الخضرة هنا مالهاش آخر.','b',['نوّرت الدلتا',8,'منوّرة بأهلها يا أسطى.'],['لازم تاخد حلاوة وانت مروّح',6,'علبة حمصية وعلبة سمسمية!']]));
+const BUSCHAT=['على مهلك في المطب يا أسطى!','حد نازل قبل الكوبري؟','اللي ورا يلمّ الأجرة لو سمحتم.','شباك مين ده اللي مفتوح؟','وسّع شوية يا كابتن، خلي الحاجة تقعد.','الله يفتحها عليك يا أسطى.','فين آخر الخط يا جماعة؟','ممكن توطّي الراديو؟ معايا طفل نايم.'];
+function busMoney(){const n=pick([10,20,20,50]),f=5+(rnd(5)|0),c=n-f,w=[...new Set([c+1+(rnd(3)|0),c-1-(rnd(3)|0),c+5])].filter(v=>v>0&&v!=c).slice(0,2),p=pick(bus.pax),g=fem(p.m),who=g?'راكبة':'راكب';
+  talk(who,`خد ${num(n)} جنيه، الأجرة ${num(f)}. الباقي كام؟`,[c,...w].sort(()=>Math.random()-.5).map(v=>[`${num(v)} جنيه`,()=>{if(!bus)return;if(v==c){bus.money+=2;sv.money+=2;cash();reply(who,pick(['مظبوط، تسلم يا أسطى.','ربنا يبارك لك، خلّي الاتنين دول.']),g,'#monok')}else if(v>c){sv.money=Math.max(0,sv.money-(v-c));reply(who,'أيوه تمام... يلا سلام!',g,'#monup')}else{bus.hits++;reply(who,'الباقي ناقص يا أسطى! حرام عليك.',g,'#monno')}}]),11,()=>{if(bus)reply(who,'يا أسطى! الباقي!',g,'#mon0')},g,'#mon')}
+/* ---------- sellers walk up to the window at red lights ---------- */
+const SELL=[['مناديل يا باشا؟ الباكو بخمسة جنيه.',5,'ربنا يوسّع رزقك.'],['فل للحلوين! العقد بعشرة.',10,'ريحته تفضل معاك للصبح.'],['مية ساقعة! الإزازة بسبعة.',7,'بالهنا والشفا.'],['غزل بنات للعيال؟ بعشرة بس.',10,'فرّحت العيال، ربنا يفرّحك.'],['أمسح الإزاز يا بيه؟ اللي تجيبه.',5,'بقى زي الفل يا باشا.']];
+function redAhead(){const i=Math.round((pl.x+Math.sin(pl.h)*18)/P),j=Math.round((pl.z+Math.cos(pl.h)*18)/P),d=(Math.round(pl.h/1.5708)%4+4)%4;return SIG.has(i*20+j)&&Math.hypot(i*P-pl.x,j*P-pl.z)<42&&light(i,j,d)=='r'}
+function vendor(){vendT=rnd(45,90);const[x,z]=doorAt(),s=pick(SELL),m=pick([0,5,10,13]),X=x-Math.cos(pl.h)*4,Z=z+Math.sin(pl.h)*4,back=()=>{const[a,b]=doorAt();walker(m,a,b,X,Z,null,1)};
+  walker(m,X,Z,x,z,()=>{if(Talk||mode!='play'||Math.abs(pl.v)>1.5){back();return}talk('بيّاع',s[0],[[`هات، ${num(s[1])} جنيه`,()=>{if(sv.money<s[1]){reply('بيّاع','مش مهم يا باشا، ربنا يسهّل لك.');back();return}earn(-s[1]);if(job)job.mood+=6;reply('بيّاع',s[2],false,'#sellok');back()}],['الله يسهّل لك',()=>{reply('بيّاع',pick(['ولك يا باشا.','ماشي يا بيه، طريق السلامة.']),false,'#sellno');back()}]],9,back,false,'#sell'+(SELL.indexOf(s)+1))})}
+function stepTalk(dt){const av=Math.abs(pl.v);if(Talk&&Talk.sec>0&&(Talk.sec-=dt)<=0){const o=Talk.out;Talk=null;$('talk').hidden=true;if(o)o()}
+  if(deal&&dist(deal.r,pl)>13){hush();say('الزبون لسه واقف!')}
+  if(boarding&&(boarding.t+=dt)>7)beginJob();
+  if(Talk||deal||boarding||race||jet||fill)return;vendT-=dt;talkT-=dt;
+  if(vendT<0&&av<.3&&!cop&&redAhead()){vendor();return}
+  if(job&&talkT<0&&job.t>6&&dist(job.to,pl)>55){talkT=rnd(9,15);if(job.reg!==undefined&&!job.told){job.told=1;talkT=26;regTalk(job);return}const o=CHAT.filter(c=>!chatted.includes(c)&&(c[1]=='b'||c[1]==(fem(job.m)?'f':'m')));if(!o.length)return;const c=pick(o),j=job,f=fem(j.m);chatted.push(c);talk(j.n,c[0],c.slice(2).map(([t,m,a])=>[t,()=>{if(job!==j)return;j.mood=clamp(j.mood+m,0,130);reply(j.n,a,f)}]),9,null,f)}
+  else if(bus&&bus.st=='run'&&bus.pax.length>1&&talkT<0&&!bus.stop){talkT=rnd(11,18);if(Math.random()<.55)busMoney();else{const p=pick(bus.pax);talk(fem(p.m)?'راكبة':'راكب',...(z=>[BUSCHAT[z],[],3.4,null,fem(p.m),'#bus'+(z+1)])(rnd(BUSCHAT.length)|0))}}}

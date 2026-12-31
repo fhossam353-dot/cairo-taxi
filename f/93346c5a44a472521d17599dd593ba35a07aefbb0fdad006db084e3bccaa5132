@@ -1,0 +1,44 @@
+Cairo Taxi: third-party work used in the game
+
+VEHICLES
+"Generic passenger car pack" (https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5) and "Generic civil service vehicles pack"
+by Comrade1280 (https://sketchfab.com/comrade1280), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changes made: simplified, repainted, English lettering replaced with Arabic, microbus windows added, wheels separated.
+
+PEOPLE AND THEIR MOVEMENTS
+Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), simplified and re-packed.
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+PHOTO SURFACES AND LEAVES
+Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com), CC0.
+
+SOUND RECORDINGS
+Freesound (https://freesound.org), CC0: craigsmith, florianreichelt, I5AAC, leonelmail, Garuda1982, Profispiesser, orlandorizo, jusebago, TRP, kyles, Victormaa and others.
+Engines and hooves are synthesised for the game.
+
+VOICES
+Computer-generated with tiny-voca-arabic v2.1 by oddadmix (https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1), Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). They are not recordings of real people.
+
+MESH SIMPLIFICATION AND DECODING (build time only)
+meshoptimizer by Arseny Kapoulkine, MIT.

@@ -1,0 +1,20 @@
+'use strict';
+/* المرور: سرعة مقررة، ورادارات، وإشارات بكاميرا، وعكس الاتجاه، وسجل مخالفات */
+const CITYMAX=60,RINGMAX=90,RRAD=Array.from({length:6},(_,k)=>RG.L*(k+.3)/6);
+const limitHere=()=>outCity(pl.x,pl.z)?RINGMAX:CITYMAX;
+const camNode=(i,j)=>(i*7+j*5)%3==0; // junctions with a red-light camera
+let radCool=0,radWarn=0,wrongT=0,lawCool=0,flashT=0;
+function flash(){flashT=.35;const f=$('flash');f.className='';void f.offsetWidth;f.className='on';beep(1500,.09,'square',.1);beep(1900,.07,'square',.08,.1)}
+function ticket(k,f,d){if(sv.kid)return;sv.fines.push({k,f,d,w:Date.now()});if(sv.fines.length>40)sv.fines.shift();save();toast(`مخالفة ${k}: ${num(f)} جنيه. ${d}`,3.4)}
+const owed=()=>sv.fines.reduce((a,t)=>a+t.f,0);
+function speeding(lim,where){const v=Math.abs(pl.v)*3.6,x=v-lim;if(x<=5)return false;flash();ticket('سرعة',x<20?50:x<40?100:200,`${num(v)} والمقرر ${num(lim)}، ${where}`);if(x>45&&!cop&&!outCity(pl.x,pl.z))spawnCop();return true}
+function stepLaw(dt,av){radCool-=dt;radWarn-=dt;lawCool-=dt;if(race||jet||tutOn()||gig&&(SIRG[gig.k]||gig.k=='teach'))return;const out=outCity(pl.x,pl.z),k=av*3.6;
+  if(!out)for(const r of RADARS){const d=dist(r,pl);if(d<75&&d>22&&radWarn<0&&k>CITYMAX+5){radWarn=9;say(`رادار قدامك! هدّي لـ ${num(CITYMAX)}`,2)}if(d<11&&radCool<0&&speeding(CITYMAX,'رادار المدينة'))radCool=8}
+  else{const n=ringNear(pl.x,pl.z);if(Math.abs(n.o)<RH)for(const s of RRAD){const d=rds(s,n.s)*(n.o>0?1:-1);if(d>15&&d<110&&radWarn<0&&k>RINGMAX+5){radWarn=9;say(`رادار قدامك! هدّي لـ ${num(RINGMAX)}`,2)}if(Math.abs(d)<9&&radCool<0&&speeding(RINGMAX,'رادار الدائري'))radCool=8}}
+  if(out||av<3)return;
+  const i=Math.round(pl.x/P),j=Math.round(pl.z/P),inJ=Math.abs(pl.x-i*P)<8&&Math.abs(pl.z-j*P)<8;
+  if(inJ&&SIG.has(i*20+j)&&!pl.inJ){const d=(Math.round(pl.h/1.5708)%4+4)%4;if(light(i,j,d)=='r'){if(camNode(i,j)&&!roam){flash();ticket('كسر إشارة',75,'الكاميرا صوّرتك')}else say('كسرت الإشارة وهي حمرا!');if(!roam)heat+=.6;if(job){job.mood-=8;if(job.iv)job.iv.red++}}}pl.inJ=inJ;
+  // wrong side of the road
+  if(!inJ&&lawCool<0){const v=Math.abs(pl.x-i*P)<8,h=Math.abs(pl.z-j*P)<8;let w=false;if(v!=h){const off=v?-(pl.x-i*P)*Math.sign(Math.cos(pl.h)):(pl.z-j*P)*Math.sign(Math.sin(pl.h)),al=v?Math.abs(Math.cos(pl.h)):Math.abs(Math.sin(pl.h));w=al>.9&&off<-1.4&&pl.v>0}wrongT=w?wrongT+dt:Math.max(0,wrongT-dt*2);if(wrongT>1.6&&wrongT-dt<=1.6)say('إنت ماشي عكس! ارجع حارتك',1.6);if(wrongT>4.2){wrongT=0;lawCool=25;if(!roam)ticket('عكس الاتجاه',60,'خطر عليك وعلى الناس')}}}
+function finesSheet(back){const t=owed(),l=sv.fines,done=back;sheet('المخالفات',[el('p',{textContent:l.length?`عليك ${num(l.length)} مخالفة بإجمالي ${num(t)} جنيه. لو وصلت ٦٠٠ جنيه البوليس هيوقفك.`:'سجلك نضيف. سوق على مهلك وخلّيه كده.'}),...l.slice().reverse().map(f=>el('div',{className:'mi'},`${f.k}: ${f.d}`,el('span',{textContent:`${num(f.f)} جنيه`})))],
+  [...(l.length&&sv.money>=t?[[`ادفع الكل، ${num(t)} جنيه`,()=>{sv.fines=[];earn(-t);cash();toast('اتدفعت. سجلك بقى نضيف',2.4);finesSheet(done)}]]:l.length&&sv.money>=l[0].f?[[`ادفع الأقدم، ${num(l[0].f)} جنيه`,()=>{const f=sv.fines.shift();earn(-f.f);cash();finesSheet(done)}]]:[]),['رجوع',done]])}

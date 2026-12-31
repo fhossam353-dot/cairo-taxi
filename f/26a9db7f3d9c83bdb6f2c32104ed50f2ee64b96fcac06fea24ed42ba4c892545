@@ -1,0 +1,41 @@
+'use strict';
+/* قناة السويس: مراكب كبيرة بتعدّي، وكوبري عايم بيفتحلها، ومعدية بتشيل عربيتك */
+const CNX=8*P,BZ=PJB*P,SHL=48;let ship=PTS?{z:3.1*P,s:-1,k:0,v:3,c:0,x:CNX}:null,cnT=6,br={o:0,shut:0,w:0},fer=null,ferW=1; // ferW: 1 the ferry waits on the west side, -1 on the east
+const onSpan=(o,m=1)=>o.x>7*P+RW-m&&o.x<9*P-RW+m&&Math.abs(o.z-BZ)<RW+1;
+const brBox=[[0,0,0,0],[0,0,0,0]];if(PTS)solid.push(...brBox);
+const brShut=c=>PTS&&br.shut&&c.n[1]==PJB&&(c.n[0]==7&&c.nd==1||c.n[0]==9&&c.nd==3);
+function stepCanal(dt){if(!ship){if((cnT-=dt)<0){const s=Math.random()<.5?1:-1;ship={z:s>0?-330:WZ+330,s,k:rnd(3)|0,v:8.4,c:rnd(4)|0,x:CNX}}}
+  else{const S=ship,d=(BZ-S.z)*S.s,wait=d-SHL<34&&d+SHL>-6&&br.o<.96&&d>0;S.v+=clamp((wait?0:8.4)-S.v,-2.6*dt,1.3*dt);S.z+=S.s*S.v*dt;if(S.s>0?S.z>WZ+360:S.z<-360){ship=null;cnT=rnd(55,95)}
+    const was=br.shut;br.shut=d<SHL+128&&d>-SHL-10?1:0;if(br.shut&&!was&&mode=='play'&&Math.hypot(pl.x-CNX,pl.z-BZ)<190){toast('مركب معدّية! الكوبري العايم بيفتح',2.8);shipHorn(.5)}if(!was&&br.shut)br.w=0}
+  if(!ship)br.shut=0;br.w+=dt;const busy=onSpan(pl)&&mode=='play'&&!jet||traffic.some(c=>onSpan(c)),go=br.shut&&!busy&&br.w>1.2;br.o=clamp(br.o+(go?dt*.22:br.shut?0:-dt*.22),0,1);
+  // the barriers are real: closed as soon as the way is shut
+  const cl=br.shut&&!(onSpan(pl))||br.o>.02;Object.assign(brBox[0],cl?[7*P+RW-.6,BZ-RW,7*P+RW+.4,BZ+RW]:[0,0,0,0]);Object.assign(brBox[1],cl?[9*P-RW-.4,BZ-RW,9*P-RW+.6,BZ+RW]:[0,0,0,0]);
+  if(br.shut&&br.w>14&&!jet)for(let i=traffic.length;i--;)if(onSpan(traffic[i])&&!traffic[i].run)traffic.splice(i,1)}
+function shipHorn(v=.4){if(!ac)return;const t=ac.currentTime;for(const f of[87,110,131]){const o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.055*v,t+.25);g.gain.setValueAtTime(.055*v,t+1.7);g.gain.linearRampToValueAtTime(0,t+2.2);o.connect(g);g.connect(sfx);o.start(t);o.stop(t+2.3)}}
+/* the ships */
+const shipM=(k,c)=>lazy(`ship${k}_${c}`,()=>{const m=new Mesh(),H=[0x1c4f7a,0x8c2a22,0x20262e,0x2a6a50][c],W=0xf2f0ea,L=SHL;m.loft([[-L,6.4,1.2,8.4],[-L+6,8.4,-1.5,8.2],[-L+20,8.6,-2,8],[L-24,8.6,-2,8],[L-10,6,-2,8.6],[L-2,2,-1,9.6],[L,.2,3,10]],H,4);m.loft([[-L+.2,6.3,-.4,.6],[-L+6,8.46,-1.5,.6],[L-24,8.66,-2,.6],[L-10,6.06,-2,.6],[L-2.6,1.8,-1,.6]],0x8c2a22,0);
+  const dk=8.1;if(k==2){ // passenger ship
+    m.box(0,dk,-4,15.6,3,74,W).box(0,dk+3,-5,14.8,3,68,W).box(0,dk+6,-6,14,3,60,W).box(0,dk+9,-5,12.6,3,48,W).box(0,dk+12,14,11,3,12,W);for(let f=0;f<4;f++)for(let i=0;i<22-f*3;i++)for(const s of[-1,1])m.box(s*(7.82-f*.42),dk+.9+f*3,-36+f*3+i*3,.08,1.2,1.9,0x2c4a5a,7);m.loft([[-20,2.4,0,0],[-8,2.4,0,0]],0x1c4f96);m.cone(0,dk+12,-14,2.8,2.3,7.4,12,0x1c4f96).cone(0,dk+15.4,-14,2.62,2.52,1.3,12,0xf2c232).box(0,dk+12.05,-24,9,.1,8,0x30a8c0,2);for(let i=0;i<8;i++)for(const s of[-1,1])m.box(s*8.1,dk+4.2,-28+i*6,1.4,1.3,3.6,0xe87a1c)}
+  else{m.box(0,dk-.2,0,15.2,.25,74,k?0x7a3428:0x5a6068).box(0,dk,-37,14.6,16.5,10,W).box(0,dk+16.5,-36.6,17,3,7,W).box(0,dk+17,-33.05,16.4,1.5,.1,0x1c2a34,7).cone(0,dk+16,-43,2.1,1.8,7,10,H).cone(0,dk+20,-43,2,1.95,1.2,10,W).cone(0,dk+19.5,-36,.18,.1,7,6,W);for(let f=0;f<5;f++)for(let i=0;i<5;i++)m.box(-5.2+i*2.6,dk+1.4+f*3,-31.95,1.2,1.2,.1,0x2c4a5a,7);
+    if(k==0){const C=[0xb8402c,0x2a6ab8,0xd8a020,0x2f8a5a,0xe8e4da,0x7a3f8f,0x3aa0c0];for(let b=0;b<9;b++)for(let r=0;r<6;r++){const h=3+((b*5+r*3)%3)-(b>7?1:0);for(let q=0;q<h;q++)m.box(-6.4+r*2.56,dk+q*2.6,-27+b*6.6,2.44,2.5,6.1,C[(b*3+r*5+q*2)%7],4)}}
+    else{for(const x of[-2.4,-.8,.8,2.4])m.limb([x,dk+1.4,-30],[x,dk+1.4,34],.32,.32,[0xb8b0a0,0xa03a2a][(x>0)|0],4,7);for(let i=0;i<7;i++)m.box(0,dk,-24+i*9,14,1.2,.5,0x5a3028);for(const z of[-2,6])for(const s of[-1,1])m.limb([s*4.4,dk,z],[s*4.4,dk+7,z],.28,.2,W,4,7).limb([s*4.4,dk+6.6,z],[s*1,dk+3,z],.12,.12,W,4,5);m.box(0,dk,36,9,1.6,6,W)}}
+  for(const s of[-1,1])m.limb([s*3,dk+1.4,L-14],[s*.4,dk+2.6,L-1.5],.06,.06,W,4,4);m.cone(0,dk+.4,L-9,.16,.1,6.4,6,W);return m});
+/* one half of the floating bridge, hinged at its bank: the deck runs along +z from the hinge */
+const leafM=()=>lazy('leaf',()=>{const m=new Mesh(),L=P-RW,S=0x5a5d66,F=0x2f6a8a;m.box(0,-.45,L/2,2*RW,.45,L-.1,S,5);for(const q of[-.16,.16])m.box(q,.0,L/2,.1,.03,L-2,0xf0d890);for(const q of[-3.6,3.6])for(let t=0;t<9;t++)m.box(q,.0,5+t*6,.13,.03,2.4,0xe9e6dc);for(const s of[-1,1]){m.box(s*(RW+.15),-.5,L/2,.5,.9,L,0xd8dde0).box(s*(RW+.15),1.25,L/2,.1,.1,L,F,4).box(s*(RW+.15),.8,L/2,.08,.06,L,F,4);for(let t=0;t<=20;t++)m.box(s*(RW+.15),.3,t*L/20,.09,1,.09,F,4);for(let t=0;t<4;t++)m.cone(s*(RW+.15),.4,7+t*14,.09,.06,5,6,0xe8eaea).box(s*(RW-.5),5.3,7+t*14,1.4,.1,.3,0xffe3ae,8)}
+  for(let t=0;t<5;t++)m.box(0,-1.5,6+t*11,2*RW+3,1.05,6,0x3a4a56,0,.04,.05,.05);return m});
+const armM=()=>lazy('barr',()=>{const m=new Mesh();for(let i=0;i<8;i++)m.box(0,0,.5+i,.1,.16,1,i%2?0xf4f4f0:0xd8301c,8);return m}),postM=()=>lazy('barp',()=>new Mesh().box(0,0,0,.4,1.2,.4,0xf2c232).box(0,1.2,0,.3,.3,.3,0x1c1c1e));
+/* the car ferry: drive on, cross, drive off */
+const ferryM=()=>lazy('ferry',()=>{const m=new Mesh(),W=0xf4f2ea,G=0x1f7a63;m.box(0,-1.2,0,10.6,1.15,25,G,4,0,.02,.02).box(0,-.1,0,10.2,.1,27,0x5a6068,5).box(0,-.35,0,10.9,.25,25.6,0x1c1c1e);for(const s of[-1,1]){m.box(s*4.7,0,0,1.1,2.8,21,W).box(s*4.7,2.8,0,1.5,.16,21.6,G);for(let i=0;i<8;i++)m.box(s*4.12,1.1,-9+i*2.6,.05,.9,1.4,0x2c4a5a,7).box(s*5.27,1.1,-9+i*2.6,.05,.9,1.4,0x2c4a5a,7);for(let i=0;i<5;i++)m.lathe([[1.4,.02,.02],[1.4,.38,.38],[1.5,.38,.38],[1.5,.02,.02]].map(a=>[a[0]-.4+i*0,a[1],a[2],s*5.4,-8+i*4]),0xe87a1c);for(const e of[-1,1])m.limb([s*4.7,2.8,e*9.8],[s*4.7,6,e*9.8],.1,.1,W,4,6)}
+  m.box(0,5.9,0,11,.24,6,W).box(0,6.14,0,4.4,2.3,4,W).box(0,7,0,4.5,.9,4.1,0x2c4a5a,7).box(0,8.44,0,5,.16,4.6,G).cone(0,8.6,0,.08,.05,3,5,0x8d949c);for(const s of[-1,1])for(const e of[-1,1])m.limb([s*4.7,2.8,e*2.6],[s*4.7,5.9,e*2.6],.12,.12,W,4,6);
+  for(const e of[-1,1])m.quad([-4,-.05,e*13.4],[4,-.05,e*13.4],[4,-.02,e*16.6],[-4,-.02,e*16.6],0x3a4048,5).quad([4,-.05,e*13.4],[-4,-.05,e*13.4],[-4,-.02,e*16.6],[4,-.02,e*16.6],0x3a4048,5);return m});
+const FZ=2.5*P,FX0=7*P+RW+15.4,FX1=9*P-RW-15.4,ferX=()=>fer?fer.x:ferW>0?FX0:FX1;
+const ferNear=()=>PTS&&mode=='play'&&!jet&&!fer&&!ms&&!race&&!cop&&!bus&&!Talk&&Math.abs(pl.z-FZ)<15&&(Math.abs(pl.x-7*P)<9||Math.abs(pl.x-9*P)<9)&&Math.abs(pl.v)<1.2;
+function goFerry(){const w=pl.x<CNX?1:-1;if(ship&&Math.abs(ship.z-FZ)<SHL+60){toast('استنى المركب الكبير يعدّي الأول',2.4);return}fer={d:w,t:ferW==w?0:-3.2,x:ferX(),px:pl.x,pz:pl.z,ph:pl.h,st:0};$('act').hidden=true;pl.v=0;for(const k in keys)keys[k]=0;toast('المعدية جاهزة. اطلع عليها',2)}
+function stepFerry(dt){const f=fer,x0=f.d>0?FX0:FX1,x1=f.d>0?FX1:FX0,h=f.d*1.5708,ez=t=>t*t*(3-2*t);f.t+=dt;pl.v=0;pl.lat=0;if(f.t<0){f.x+=clamp(x0-f.x,-34*dt,34*dt);if(f.t+dt>=0)f.x=x0;return}
+  const on=2.2,go=8.5,off=2.4;if(f.t<on){const k=ez(clamp(f.t/on,0,1));f.x=x0;pl.x=f.px+(x0-f.px)*k;pl.z=f.pz+(FZ-f.pz)*Math.min(1,k*1.8);pl.h=f.ph+angd(h,f.ph)*Math.min(1,k*2.2);BD.sp=(BD.sp||0)+dt*14}
+  else if(f.t<on+go){const k=ez((f.t-on)/go);f.x=x0+(x1-x0)*k;pl.x=f.x;pl.z=FZ;pl.h=h;if(!f.st){f.st=1;shipHorn(.35);count('ferry')}}
+  else{const k=ez(clamp((f.t-on-go)/off,0,1)),ex=f.d>0?9*P-4:7*P+4;f.x=x1;pl.x=x1+(ex-x1)*k;pl.z=FZ+f.d*9*Math.max(0,k-.5)*2*.0;pl.h=h+(k>.55?(k-.55)/.45*-1.5708*1:0);BD.sp=(BD.sp||0)+dt*14;if(k>=1){ferW=-f.d;fer=null;pl.v=2;toast(f.d>0?'حمد الله على السلامة، إنت في بورفؤاد':'نوّرت بورسعيد تاني',2.4)}}
+  pl.y=0}
+function ferryCam(asp,dt){const k=1-Math.exp(-dt*2.2),b=asp<1?1.4:1;cam=V3(cam,[pl.x-fer.d*17*b,9.5*b,FZ+15*b],k);tgt=V3(tgt,[pl.x+fer.d*5,1.2,FZ-2],1-Math.exp(-dt*5))}
+function drawCanal(){const o=br.o*br.o*(3-2*br.o);for(const e of[-1,1]){const hx=e<0?7*P+RW:9*P-RW,h=e<0?1.5708-o*1.42:-1.5708+o*1.42;put(leafM(),hx,Math.sin(T*.9+e)*.02-.0,BZ,h);const a=br.shut||br.o>.02?0:-1.35;put(postM(),hx+e*1.5,0,BZ+RW-.3,0);put(armM(),hx+e*1.5,1.15,BZ+RW-.3,Math.PI,1,1,-a)}
+  if(ship&&Math.hypot(ship.x-cam[0],ship.z-cam[2])<farK+120)put(shipM(ship.k,ship.c),ship.x,-.35+Math.sin(T*.4)*.1,ship.z,ship.s>0?0:Math.PI);const x=ferX();if(Math.hypot(x-cam[0],FZ-cam[2])<260)put(ferryM(),x,Math.sin(T*1.1)*.05,FZ,1.5708)}
